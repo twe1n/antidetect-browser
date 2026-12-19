@@ -91,6 +91,7 @@ for (const a of ['logo.png', 'icons', 'flags', 'i18n.js', 'dolphin-editor.js']) 
   fs.rmSync(prof, { recursive: true, force: true });
   const ch = spawn(findChrome(), [
     '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-crash-reporter', '--no-first-run',
+    `--lang=${process.env.UI_LANG || 'en-US'}`,
     '--hide-scrollbars', `--remote-debugging-port=${port}`,
     `--user-data-dir=${prof}`, `--window-size=${viewW},${viewH}`, 'about:blank',
   ], { stdio: 'ignore' });
@@ -128,17 +129,17 @@ for (const a of ['logo.png', 'icons', 'flags', 'i18n.js', 'dolphin-editor.js']) 
       ['01-profiles', ''],
       ['02-new-profile-modal', 'document.getElementById("new").click()'],
       ['02b-new-profile-presets', 'document.querySelector("#modal .mb").scrollTop = 9999'],
-      ['03-settings', 'document.getElementById("m-cancel").click(); go("settings"); document.querySelectorAll("#page-settings details.sec").forEach(d => d.open = true)'],
+      ['03-settings', 'closeModal(); deClose(); go("settings"); document.querySelectorAll("#page-settings details.sec").forEach(d => d.open = true)'],
       ['03b-settings-backup', 'document.getElementById("s-bkeep").scrollIntoView({block:"center"})'],
       ['04-activity', 'go("activity")'],
       ['05-proxies', 'go("proxies")'],
-      ['06-drawer-overview', 'closeModal(); go("profiles"); openDrawer("a1b2c3d4"); setTab("overview"); document.querySelectorAll("#tab-overview details.sec").forEach(d => d.open = true)'],
+      ['06-drawer-overview', 'closeModal(); deClose(); go("profiles"); openDrawer("a1b2c3d4"); setTab("overview"); document.querySelectorAll("#tab-overview details.sec").forEach(d => d.open = true)'],
       ['06b-drawer-noise', 'document.querySelector("#tab-overview details.sec:last-of-type")?.scrollIntoView({block:"end"})'],
       ['07-drawer-fingerprint', 'setTab("fingerprint")'],
       ['08-drawer-privacy', 'setTab("privacy")'],
       ['09-drawer-data', 'setTab("data")'],
-      ['10-proxy-modal', 'closeDrawer(); go("proxies"); document.getElementById("p-new").click()'],
-      ['11-sidebar-collapsed', 'closeModal(); go("profiles"); document.getElementById("side-toggle").click()'],
+      ['10-proxy-modal', 'closeDrawer(); closeModal(); deClose(); go("proxies"); document.getElementById("p-new").click()'],
+      ['11-sidebar-collapsed', 'closeModal(); deClose(); go("profiles"); document.getElementById("side-toggle").click()'],
       ['12-drawer-fp-collapsed', 'openDrawer("a1b2c3d4"); setTab("fingerprint"); document.querySelector("#tab-fingerprint details.sec")?.setAttribute("open","")'],
     ];
     for (const [name, js] of views) {
