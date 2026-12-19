@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="format-detection" content="telephone=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canvas Fingerprinting - BrowserLeaks</title>
+<meta name="description" content="Canvas fingerprinting is a tracking method that uses HTML5 Canvas code to generate a unique identifier for each individual user. The method is based on the fact that the unique pixels generated through Canvas code can vary depending on the system and browser used, making it possible to identify users.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://browserleaks.com/canvas">
+<meta property="og:site_name" content="BrowserLeaks">
+<meta property="og:title" content="Canvas Fingerprinting">
+<meta property="og:description" content="Canvas fingerprinting is a tracking method that uses HTML5 Canvas code to generate a unique identifier for each individual user. The method is based on the fact that the unique pixels generated through Canvas code can vary depending on the system and browser used, making it possible to identify users.">
+<link type="text/css" rel="stylesheet" media="all" href="/css/style.css?v=86970852">
+<noscript><style type="text/css">.script{opacity:.5}.js-hide-block{display:block}</style></noscript>
+<script>(function(){var a='.doscript{display:block}.noscript{display:none!important}.script{opacity:1}',b=document.head||document.getElementsByTagName('head')[0],c=document.createElement('style');c.type='text/css';c.styleSheet?c.styleSheet.cssText=a:c.appendChild(document.createTextNode(a));b.appendChild(c)})()</script>
+<script src="/js/default.js?v=86970852"></script>
+<link rel="icon" sizes="32x32" href="https://browserleaks.com/favicon.ico">
+<link rel="icon" sizes="196x196" href="https://browserleaks.com/img/favicons/icon-196x196.png?v=39295881">
+<link rel="apple-touch-icon" sizes="180x180" href="https://browserleaks.com/img/favicons/apple-touch-icon.png?v=39295881">
+<link rel="manifest" href="https://browserleaks.com/manifest.json?v=39295881">
+<meta name="msapplication-config" content="https://browserleaks.com/browserconfig.xml?v=39295881">
+</head>
+<body spellcheck="false"><div id="logo" class="n-640"><a href="/" title="Home" tabindex="-1"><strong>BrowserLeaks</strong></a></div>
+
+<nav aria-haspopup="true">
+<div id="nav">
+  <div id="nav-pin" class="n-640">
+    <form name="nav-pin-form" id="nav-pin-form" method="POST" action="/canvas" onsubmit="return false">
+    <input type="submit" id="nav-pin-submit" name="nav-pin-submit" value="1" title="Toggle Menu">
+    </form>
+  </div>
+  <div id="nav-hover">
+    <div id="nav-menu">
+      <input id="nav-checkbox" type="checkbox" autocomplete="off" aria-label="Menu" title="Menu">
+      <span class="nav-hb"></span><span class="nav-hb"></span><span class="nav-hb"></span>
+      <ul>
+      <li><div class="nav-close"></div></li>
+        <li class="margin"><a class="ico-index" href="/" title="Home Page" rel="nofollow">Home Page</a></li>
+        <li><a class="ico-ip" href="/ip" title="What Is My IP Address">IP Address</a></li>
+        <li><a class="ico-javascript" href="/javascript" title="JavaScript Browser Information">JavaScript</a></li>
+        <li><a class="ico-webrtc" href="/webrtc" title="WebRTC Leak Test">WebRTC Leak Test</a></li>
+        <li><a class="this ico-canvas" href="/canvas" title="HTML5 Canvas Fingerprinting" rel="nofollow">Canvas Fingerprint</a></li>
+        <li><a class="ico-webgl" href="/webgl" title="WebGL Browser Report">WebGL Report</a></li>
+        <li><a class="ico-fonts" href="/fonts" title="Font Fingerprinting">Font Fingerprinting</a></li>
+        <li><a class="ico-geo" href="/geo" title="HTML5 Geolocation API and Reverse Geocoding">Geolocation API</a></li>
+        <li><a class="ico-features" href="/features" title="HTML5 Features Detection">Features Detection</a></li>
+        <li><a class="ico-tls" href="/tls" title="TLS Client Security Test">TLS Client Test</a></li>
+        <li class="margin-less"><a class="ico-proxy" href="/proxy" title="Content Filtering Proxy Software Detection">Content Filters</a></li>
+        <li class="margin-less"><a class="ico-more" href="https://browserleaks.com/#more" title="More Tools" rel="nofollow">More Tools</a></li>
+        <li><a class="ico-settings" href="/settings" title="Site Settings" rel="nofollow">Settings</a></li>
+      </ul>
+      <div class="nav-dark"></div>
+    </div>
+  </div>
+</div>
+</nav>
+
+<div class="responsive-header responsive-show">
+  <div class="responsive-home"><a href="/" title="Home"><div class="svg-icon svg-fingerprint"></div></a></div>
+  <div class="responsive-search"><div class="responsive-search-icon svg-icon svg-search"></div></div>
+  <div class="responsive-search-form n"><input type="search" id="responsive-search-input" maxlength="512" aria-label="Enter IP Address or Domain Name" placeholder="Enter IP Address or Domain Name"><input type="button" class="responsive-search-submit n" value=""></div>
+</div>
+
+<div id="content">
+  <div id="lookup-form" class="n-640">
+    <form action="/search" method="POST">
+    <ul>
+      <li><input tabindex="2" aria-label="IP Address Lookup" placeholder="IP Address Lookup" type="text" id="lookup-input" class="placeholder" name="data" title="Enter IP Address or Domain Name" maxlength="512"></li>
+      <li><input tabindex="3" type="submit" id="lookup-submit" class="svg-search" name="lookup-submit" value="" title="Submit"></li>
+    </ul>
+    </form>
+  </div>
+
+<header><h1><a href="/canvas">Canvas Fingerprinting</a></h1></header>
+
+<p>The Canvas API, which is designed for drawing graphics via JavaScript and HTML, can also be used for online tracking via browser fingerprinting. This technique relies on variations in how canvas images are rendered on different web browsers and platforms to create a personalized digital fingerprint of a user's browser.</p>
+
+<div class="noscript warn">JavaScript Disabled</div>
+
+<table id="canvas-data" class="script">
+<tbody>
+  <tr class="thead"><td colspan="5"><h3>Canvas Support Detection</h3></td></tr>
+  <tr><td>Canvas 2D API</td><td id="canvas-support-2d"></td></tr>
+  <tr><td>Text API for Canvas</td><td id="canvas-support-text"></td></tr>
+  <tr><td>Canvas toDataURL</td><td id="canvas-support-todataurl"></td></tr>
+  <tr class="thead"><td><h3>Canvas Fingerprint</h3></td></tr>
+  <tr><td>Signature</td><td id="canvas-hash"></td></tr>
+  <tr><td>Uniqueness</td><td id="canvas-ratio"></td></tr>
+</tbody>
+</table>
+
+<table id="canvas-file" class="responsive-scroll n nxmrg">
+<tbody>
+  <tr class="thead"><td class="vb"><h3>Image File Details</h3></td><td colspan="4"><div id="canvas-img"></div></td></tr>
+  <tr><td>File Size</td><td colspan="4" id="canvas-file-size"></td></tr>
+  <tr><td>Number of Colors</td><td colspan="4" id="canvas-file-colors"></td></tr>
+  <tr><td class="n-640">PNG Headers</td><td class="thead br"><h3>Chunk</h3></td><td class="thead br"><h3>Length</h3></td><td class="thead br"><h3>CRC</h3></td><td class="thead"><h3>Content</h3></td></tr>
+</tbody>
+<tbody id="canvas-png" class="n"></tbody>
+</table>
+
+<table id="canvas-detect" class="wball n nxmrg">
+  <tr class="thead"><td colspan="6"><h3>Signature Stats</h3></td></tr>
+  <tr><td id="canvas-detect-line" class="n">It's very likely that your web browser is <span id="canvas-detect-browser" class="bold">Web Browser</span> and your operating system is <span id="canvas-detect-os" class="bold">Operating System</span>.</td></tr>
+</table>
+
+<h3 class="section" id="how-does-it-work" name="how-does-it-work"><a href="#how-does-it-work" title="Click to expand">How Canvas Fingerprinting Works</a></h3>
+<div class="noscript">
+  <p>The way an image is rendered on a canvas can vary based on the web browser, operating system, graphics card, and other factors, resulting in a unique image that can be used to create a fingerprint. The way that text is rendered on a canvas can also vary based on the font rendering settings and anti-aliasing algorithms used by different web browsers and operating systems.</p>
+  <p>This small animated GIF illustrates the variability of canvas images among 35 different users. Although the JavaScript code remains the same, each frame is distinct due to differences in how the images are rendered on different systems:</p>
+  <picture id="canvas-picture">
+    <source srcset="/img/canvas/canvas-fingerprinting.png" type="image/apng">
+    <source srcset="/img/canvas/canvas-fingerprinting.webp" type="image/webp">
+    <img src="/img/canvas/canvas-fingerprinting.gif" alt="Canvas Fingerprinting">
+  </picture>
+  <p>Here is the JavaScript code that creates our image:</p>
+  <ol class="code" contenteditable="true" spellcheck="false">
+    <li><span><span class="c">// Text with lowercase/uppercase/punctuation symbols</span></span></li>
+    <li><span><span class="z">var</span> txt = <span class="x">"BrowserLeaks,com &lt;canvas&gt; 1.0"</span>;</span></li>
+    <li><span>ctx.textBaseline = <span class="x">"top"</span>;</span></li>
+    <li><span><span class="c">// The most common type</span></span></li>
+    <li><span>ctx.font = <span class="x">"14px 'Arial'"</span>;</span></li>
+    <li><span>ctx.textBaseline = <span class="x">"alphabetic"</span>;</span></li>
+    <li><span>ctx.fillStyle = <span class="x">"#f60"</span>;</span></li>
+    <li><span>ctx.fillRect(125,1,62,20);</span></li>
+    <li><span><span class="c">// Some tricks for color mixing to increase the difference in rendering</span></span></li>
+    <li><span>ctx.fillStyle = <span class="x">"#069"</span>;</span></li>
+    <li><span>ctx.fillText(txt, 2, 15);</span></li>
+    <li><span>ctx.fillStyle = <span class="x">"rgba(102, 204, 0, 0.7)"</span>;</span></li>
+    <li><span>ctx.fillText(txt, 4, 17);</span></li>
+  </ol>
+  <p>To generate a signature from the canvas, we need to extract the pixels from the application's memory by calling the toDataURL() function. This function returns a base64-encoded string representing the binary image file. We can then compute an MD5 hash of this string to obtain the canvas fingerprint. Alternatively, we could extract the CRC checksum from the IDAT chunk, which is located 16 to 12 bytes from the end of every PNG file, and use it as our canvas fingerprint.</p>
+</div>
+
+<h3 class="section nohistory" id="further-reading" name="further-reading"><a href="#further-reading" title="Click to expand">Further Reading</a></h3>
+<div class="noscript">
+<ul class="list">
+  <li><a href="https://www.useragentman.com/blog/2009/11/29/how-to-detect-font-smoothing-using-javascript/" rel="noopener" target="_blank">How to Detect Font-Smoothing Using JavaScript</a> <p class="short">The first article about the difference in rendering pixels. Not about fingerprinting, but just after this article it became clear to us that something similar can be done.</p></li>
+  <li><a href="https://hovav.net/ucsd/dist/canvas.pdf" rel="noopener" target="_blank">Pixel Perfect: Fingerprinting Canvas in HTML5</a> <p class="short">A well-known study, after which the topic has become known to the public.</p></li>
+  <li><a href="https://web.archive.org/web/20250601131725/https://securehomes.esat.kuleuven.be/~gacar/persistent/the_web_never_forgets.pdf" rel="noopener" target="_blank">The Web never forgets: Persistent tracking mechanisms in the wild</a> <p class="short">And now it is used by thousands of sites...</p></li>
+  <li><a href="https://addons.mozilla.org/en-US/firefox/addon/canvasblocker/" rel="noopener" target="_blank">CanvasBlocker</a> <p class="short">Firefox add-on that changes the JS-API for modifying &lt;canvas&gt; to prevent Canvas Fingerprinting.</p></li>
+  <li><a href="https://en.wikipedia.org/wiki/Canvas_fingerprinting" rel="noopener" target="_blank">Canvas Fingerprinting – Wikipedia</a></li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API" rel="noopener" target="_blank">Canvas API – MDN</a></li>
+  <li><a href="https://caniuse.com/#search=canvas" rel="noopener" target="_blank">Compatibility tables for support of Canvas & WebGL in desktop and mobile browsers – Can I Use</a></li>
+</ul>
+</div>
+
+<iframe id="canvas-iframe" sandbox="allow-same-origin"></iframe>
+
+<script src="/js/canvas.js?v=86970852"></script>
+<h3 data-html2canvas-ignore id="comments"><span id="comments-title">Leave a Comment</span> (393)<span id="comments-nojs" class="noscript"></span></h3>
+<div data-html2canvas-ignore id="remark42"></div>
+
+<footer><div id="footer"><div>BrowserLeaks &copy; 2011-2026 <span class="n-300">All Rights Reserved</span><br><span id="bdo"><bdo dir="rtl">&#x6d;<!-- ` -->&#x6f;&#x63;<span>&period;&#x73;&#x6b;<!-- ` -->&#x61;&#x65;</span>&#x6c;&#x72;<!-- ` -->&#x65;&#x73;<span>&#x77;&#x6f;&#x72;<!-- ` -->&#x62;&#64;&#x74;</span>&#x63;&#x61;<!-- ` -->&#x74;&#x6e;<span>&#x6f;&#x63;<!-- ` -->&#x3a;&#x6f;&#x74;</span>&#x6c;&#x69;&#x61;<!-- ` -->&#x6d;</bdo></span></div></div></footer>
+
+</div>
+
+</body>
+</html>

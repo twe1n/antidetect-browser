@@ -1,0 +1,2812 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rustyfox Anty</title>
+<style>
+  /* ---------- glassmorphism tokens ---------- */
+  :root{
+    --bg:#e9edfb;
+    --glass:rgba(255,255,255,.52);
+    --glass-strong:rgba(255,255,255,.72);
+    --glass-soft:rgba(255,255,255,.34);
+    --glass-border:rgba(255,255,255,.78);
+    --glass-edge:rgba(255,255,255,.65);
+    --ink:#141726; --muted:#4a5169; --faint:#646b84;
+    --line:rgba(30,40,90,.10); --line-strong:rgba(30,40,90,.18);
+    --chip:rgba(255,255,255,.72); --chip-hover:#fff;
+    --accent:#e25a10; --accent-hover:#c74a07; --accent-soft:rgba(226,90,16,.12); --accent-line:rgba(226,90,16,.34);
+    --green:#0e9f76; --green-soft:rgba(14,159,118,.13);
+    --amber:#b4761a; --amber-soft:rgba(180,118,26,.14);
+    --red:#d63a4c; --red-soft:rgba(214,58,76,.12);
+    --r:12px; --r-lg:18px;
+    --shadow-xs:0 1px 2px rgba(30,40,90,.06);
+    --shadow-sm:0 2px 6px rgba(30,40,90,.06),0 10px 30px rgba(30,40,90,.08);
+    --shadow-md:0 4px 10px rgba(30,40,90,.07),0 18px 44px rgba(30,40,90,.12);
+    --shadow-lg:0 28px 80px rgba(20,30,80,.22),0 6px 18px rgba(20,30,80,.10);
+    --font:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+    --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+    --scrim:rgba(14,18,40,.32);
+    --pop:rgba(252,252,255,.96);
+    --ease:cubic-bezier(.2,.7,.2,1);
+    --aurora:
+      radial-gradient(900px 600px at 8% -10%,rgba(255,138,61,.50),transparent 62%),
+      radial-gradient(760px 560px at 92% 0%,rgba(255,110,90,.34),transparent 60%),
+      radial-gradient(820px 620px at 70% 100%,rgba(251,176,60,.32),transparent 62%),
+      radial-gradient(640px 520px at 0% 90%,rgba(178,120,240,.22),transparent 62%);
+  }
+  html[data-theme="dark"]{
+    --bg:#0b090d;
+    --glass:rgba(30,25,24,.52);
+    --glass-strong:rgba(38,32,30,.74);
+    --glass-soft:rgba(26,22,22,.36);
+    --glass-border:rgba(255,255,255,.12);
+    --glass-edge:rgba(255,255,255,.10);
+    --ink:#f6f1ee; --muted:#b0a49e; --faint:#776d69;
+    --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.16);
+    --chip:rgba(255,255,255,.07); --chip-hover:rgba(255,255,255,.14);
+    --accent:#ff9442; --accent-hover:#ffab66; --accent-soft:rgba(255,148,66,.16); --accent-line:rgba(255,148,66,.42);
+    --green:#3ddc97; --green-soft:rgba(61,220,151,.14);
+    --amber:#f0b64a; --amber-soft:rgba(240,182,74,.15);
+    --red:#ff6b7a; --red-soft:rgba(255,107,122,.15);
+    --shadow-xs:0 1px 2px rgba(0,0,0,.35);
+    --shadow-sm:0 2px 8px rgba(0,0,0,.35),0 14px 38px rgba(0,0,0,.35);
+    --shadow-md:0 6px 16px rgba(0,0,0,.4),0 22px 54px rgba(0,0,0,.45);
+    --shadow-lg:0 30px 90px rgba(0,0,0,.7),0 6px 18px rgba(0,0,0,.45);
+    --scrim:rgba(2,4,12,.58);
+    --pop:rgba(30,26,25,.97);
+    --aurora:
+      radial-gradient(920px 620px at 6% -12%,rgba(255,122,40,.44),transparent 62%),
+      radial-gradient(780px 580px at 95% 4%,rgba(236,72,120,.24),transparent 60%),
+      radial-gradient(880px 640px at 72% 108%,rgba(251,146,60,.26),transparent 62%),
+      radial-gradient(600px 520px at -4% 92%,rgba(140,90,240,.24),transparent 62%);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:13.5px/1.5 var(--font);background:var(--bg);color:var(--ink);overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  body::before{content:"";position:fixed;inset:-12%;z-index:-1;background:var(--aurora);filter:blur(46px) saturate(130%);pointer-events:none}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+  ::selection{background:var(--accent);color:#fff}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:8px;border:3px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-thumb:hover{background:var(--faint);background-clip:content-box}
+  [hidden]{display:none!important}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .dd-btn:focus-visible,details.sec>summary:focus-visible,.tab:focus-visible,.chip:focus-visible,.nav:focus-visible,.icon:focus-visible,.btn:focus-visible,.side-toggle:focus-visible,.inp:focus-visible,.field input:focus-visible,.field select:focus-visible,.field textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .sw input:focus-visible + i{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* ---------- supplied icon set (alpha-mask PNGs) ---------- */
+  .ic{display:inline-block;width:16px;height:16px;flex:none;vertical-align:middle;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+  .ic-browser{--ic:url(icons/browser.svg)}
+  .ic-cards{--ic:url(icons/cards.svg)}
+  .ic-globe{--ic:url(icons/globe.svg)}
+  .ic-pulse{--ic:url(icons/pulse.svg)}
+  .ic-sliders{--ic:url(icons/sliders.svg)}
+  .ic-sunmoon{--ic:url(icons/sunmoon.svg)}
+  .ic-shield{--ic:url(icons/shield.svg)}
+  .ic-fingerprint{--ic:url(icons/fingerprint.svg)}
+  .ic-lock{--ic:url(icons/lock.svg)}
+  .ic-unlock{--ic:url(icons/unlock.svg)}
+  .ic-search{--ic:url(icons/search.svg)}
+  .ic-plus{--ic:url(icons/plus.svg)}
+  .ic-play{--ic:url(icons/play.svg)}
+  .ic-stop{--ic:url(icons/stop.svg)}
+  .ic-tag{--ic:url(icons/tag.svg)}
+  .ic-folder{--ic:url(icons/folder.svg)}
+  .ic-pencil{--ic:url(icons/pencil.svg)}
+  .ic-copy{--ic:url(icons/copy.svg)}
+  .ic-trash{--ic:url(icons/trash.svg)}
+  .ic-refresh{--ic:url(icons/refresh.svg)}
+  .ic-chevron{--ic:url(icons/chevron.svg)}
+  .ic-dots{--ic:url(icons/dots.svg)}
+  .ic-check{--ic:url(icons/check.svg)}
+  .flag{display:inline-block;width:18px;height:13px;flex:none;border-radius:2px;object-fit:cover;vertical-align:-2px;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+  .flag-lg{width:22px;height:16px;border-radius:3px}
+  .prox{display:inline-flex;align-items:center;gap:6px;min-width:0}
+  .prox .flag{width:17px;height:12px}
+  .prox .pl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* ---------- shell ---------- */
+  .titlebar{display:flex;align-items:center;height:60px;flex:none;padding:0 8px 0 0;user-select:none;position:relative;z-index:6}
+  .titlebar .brand{display:flex;align-items:center;gap:12px;padding:0 0 0 37px;width:260px;flex:none;pointer-events:none}
+  .titlebar .brand .mark{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;overflow:hidden;background:var(--glass-soft);border:1px solid var(--glass-border);box-shadow:inset 0 1px 0 var(--glass-edge)}
+  .titlebar .brand .mark img{width:26px;height:26px;object-fit:contain;display:block}
+  .titlebar .brand b{display:block;font-size:14px;font-weight:680;letter-spacing:-.01em;line-height:1.2}
+  .tb-drag{flex:1;align-self:stretch}
+  .tb-controls{display:flex;align-items:center;gap:2px}
+  .tb-controls button{width:38px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--muted);transition:background .12s,color .12s}
+  .tb-controls button:hover{background:var(--glass-strong);color:var(--ink)}
+  .tb-controls button.close:hover{background:#e5484d;color:#fff}
+  .tb-controls svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .app{display:grid;grid-template-columns:224px minmax(0,1fr);gap:14px;height:calc(100vh - 60px);padding:0 14px 14px;transition:grid-template-columns .24s var(--ease)}
+  body.side-collapsed .app{grid-template-columns:68px minmax(0,1fr)}
+  .side{display:flex;flex-direction:column;gap:2px;position:relative;z-index:7;padding:14px 12px;border-radius:22px;background:var(--glass);border:1px solid var(--glass-border);box-shadow:var(--shadow-sm),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);overflow:auto}
+  .side-head{display:flex;align-items:center;justify-content:flex-end;padding:0 0 8px}
+  .side-toggle{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--muted);flex:none;border:1px solid transparent;transition:background .14s,color .14s,border-color .14s}
+  .side-toggle:hover{background:var(--glass-strong);color:var(--ink)}
+  .side-toggle svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s var(--ease)}
+  body.side-collapsed .side-toggle svg{transform:rotate(180deg)}
+  .nav-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);padding:18px 10px 6px;font-weight:700}
+  .nav{position:relative;display:flex;align-items:center;gap:10px;height:38px;padding:0 11px;border-radius:11px;color:var(--muted);font-weight:550;font-size:13px;width:100%;text-align:left;transition:background .14s var(--ease),color .14s var(--ease)}
+  .nav .ic{width:17px;height:17px;opacity:.82}
+  .nav:hover{background:var(--glass-soft);color:var(--ink)}
+  .nav.on{background:var(--chip);color:var(--ink);font-weight:620;box-shadow:inset 0 0 0 1px var(--line)}
+  .nav.on .ic{opacity:1}
+  .nav .n{margin-left:auto;font-size:11px;font-weight:680;color:var(--muted);background:var(--glass-soft);border:1px solid var(--glass-border);border-radius:999px;padding:1px 7px;min-width:22px;text-align:center}
+  .nav.on .n{background:var(--glass-strong);color:var(--accent)}
+  .side .spacer{flex:1}
+  /* Collapsed rail: icons only, labels become tooltips via title attributes. */
+  body.side-collapsed .side{padding:12px 8px;overflow:visible}
+  body.side-collapsed .side-head{justify-content:center}
+  body.side-collapsed .side-toggle{width:100%;height:36px}
+  body.side-collapsed .titlebar .brand{width:56px;padding-left:24px}
+  body.side-collapsed .titlebar .brand b{display:none}
+  body.side-collapsed .nav-t{display:none}
+  body.side-collapsed .nav{justify-content:center;padding:0;gap:0}
+  body.side-collapsed .nav-t{display:none}
+  body.side-collapsed .nav .ic{width:18px;height:18px}
+  body.side-collapsed .nav .n{display:none}
+  body.side-collapsed .nav-label{display:none}
+  body.side-collapsed .side-field{padding:0 0 10px;justify-items:center}
+  body.side-collapsed .side-field label{display:none}
+  body.side-collapsed .side-field .dd{width:100%}
+  body.side-collapsed .dd-btn{justify-content:center;padding:0;gap:0}
+  body.side-collapsed .dd-btn span,body.side-collapsed .dd-btn .dd-arrow{display:none}
+  body.side-collapsed .dd-menu{left:calc(100% + 8px);right:auto;width:166px;bottom:0;transform:none}
+  #page-settings details.sec{overflow:visible;position:relative}
+  #page-settings details.sec:has(.dd-menu:not([hidden])){z-index:70}
+  body.side-collapsed .engine{flex-direction:column;justify-content:center;padding:9px 2px;gap:7px}
+  body.side-collapsed .engine #engine{display:none}
+  body.side-collapsed .engine{min-width:0;overflow:hidden}
+  body.side-collapsed .engine .btn{height:24px;max-width:100%;padding:0 4px;font-size:10.5px;overflow:hidden;justify-content:center;align-items:center;display:flex;gap:0}
+  body.side-collapsed .engine .btn .spin{margin:0}
+  body.side-collapsed .engine .btn .lbl{display:none}
+  body.side-collapsed .engine .btn .ic{display:block;width:13px;height:13px}
+  .side-field{display:grid;gap:5px;padding:0 2px 10px}
+  .side-field label{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:700;padding:0 2px}
+
+  /* ---------- theme dropdown (app-styled, replaces native select) ---------- */
+  .dd{position:relative}
+  .dd-btn{display:flex;align-items:center;gap:8px;width:100%;height:34px;padding:0 10px;border:1px solid var(--glass-border);border-radius:10px;background:var(--glass-soft);color:var(--ink);font-size:12.5px;font-weight:550;box-shadow:inset 0 1px 0 var(--glass-edge);transition:background .14s,border-color .14s}
+  .dd-btn:hover{background:var(--glass-strong);border-color:var(--line-strong)}
+  .dd-btn .ic-sunmoon{width:15px;height:15px;color:var(--accent)}
+  .dd-btn span{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dd-btn .dd-arrow{width:12px;height:12px;color:var(--muted)}
+  .dd-menu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:60;padding:5px;border-radius:12px;background:var(--pop);border:1px solid var(--glass-border);box-shadow:var(--shadow-md),inset 0 1px 0 var(--glass-edge);display:grid;gap:2px}
+  .dd-menu[hidden]{display:none}
+  .dd-menu button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 10px;border-radius:8px;font-size:12.5px;font-weight:550;color:var(--ink)}
+  .dd-menu button:hover{background:var(--accent-soft);color:var(--accent)}
+  .dd-menu button.on{background:var(--accent-soft);color:var(--accent);font-weight:620}
+  .dd-menu button.on::after{content:"";margin-left:auto;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  /* Inline select inside a settings row opens downward and matches form height. */
+  .dd.dd-inline{width:180px;flex:none}
+  .dd.dd-inline .dd-btn{height:37px;background:var(--glass-strong);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);font-size:13px}
+  .dd.dd-inline .dd-btn .ic-globe{width:15px;height:15px;color:var(--accent)}
+  .dd.dd-inline .dd-menu{top:calc(100% + 6px);bottom:auto}
+  .engine{display:flex;align-items:center;gap:8px;border:1px solid var(--glass-border);border-radius:12px;padding:9px 10px 9px 12px;font-size:12px;color:var(--muted);background:var(--glass-soft);box-shadow:inset 0 1px 0 var(--glass-edge)}
+  .engine #engine{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:580;color:var(--ink)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--green-soft);flex:none}
+  .dot.off{background:var(--faint);box-shadow:0 0 0 3px var(--line)}
+  /* App update banner: a strip above the page content, only when GitHub has a newer build. */
+  .up-banner{display:flex;align-items:center;gap:10px;flex:none;margin:10px 14px 0;padding:9px 10px 9px 14px;border-radius:14px;background:var(--accent-soft);border:1px solid var(--accent-line);box-shadow:inset 0 1px 0 var(--glass-edge);font-size:13px}
+  .up-banner[hidden]{display:none}
+  .up-banner .ic{width:16px;height:16px;color:var(--accent);flex:none}
+  .up-banner .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .up-banner .t b{font-weight:640}
+  .up-banner .grow{flex:1}
+  .up-banner .btn{height:30px;padding:0 12px;font-size:12.5px}
+  .up-banner .btn .spin{margin:0}
+  .up-note{font-size:12px;color:var(--muted);line-height:1.5;white-space:pre-line}
+  .up-progress{height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+  .up-progress i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent),#ffc46b);transition:width .3s var(--ease)}
+  .up-progress.done i{width:100%}
+
+  .main{display:flex;flex-direction:column;min-width:0;height:100%;overflow:hidden}
+  .top{display:flex;align-items:center;gap:12px;padding:8px 14px 0;flex:none;flex-wrap:wrap}
+  .title{min-width:0}
+  .hrow{display:flex;align-items:center;gap:10px}
+  .top h1{font-size:30px;font-weight:680;letter-spacing:-.03em;margin:0;line-height:1.08}
+  .top .sub{font-size:12.5px;color:var(--muted);margin-top:5px;font-weight:500}
+  .count{background:var(--glass-soft);border:1px solid var(--glass-border);border-radius:999px;padding:1px 9px;font-size:11.5px;color:var(--muted);font-weight:680}
+  .top .grow{flex:1}
+  .search{display:flex;align-items:center;gap:8px;height:38px;background:var(--glass);border:1px solid var(--glass-border);border-radius:12px;padding:0 13px;width:290px;box-shadow:var(--shadow-xs),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(18px);transition:border-color .14s,box-shadow .14s}
+  .search .ic{width:15px;height:15px;color:var(--faint)}
+  .search input{border:0;outline:0;background:none;width:100%;font-size:13px}
+  .search input::placeholder{color:var(--faint)}
+  .search:focus-within{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft)}
+
+  /* ---------- stat cards ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:16px 14px 0;flex:none}
+  .stat{position:relative;border-radius:var(--r-lg);padding:15px 16px 14px;background:var(--glass);border:1px solid var(--glass-border);box-shadow:var(--shadow-sm),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);overflow:hidden;min-width:0}
+  .stat::after{content:"";position:absolute;right:-40px;top:-50px;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,var(--tint,rgba(255,140,60,.28)),transparent 70%);pointer-events:none}
+  .stat .k{display:flex;align-items:center;gap:7px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
+  .stat .k .ic{width:14px;height:14px;color:var(--accent)}
+  .stat .v{font-size:25px;font-weight:680;letter-spacing:-.03em;margin-top:7px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat .v small{font-size:12px;font-weight:550;color:var(--muted);letter-spacing:0;margin-left:4px}
+  .stat .bar{height:5px;border-radius:99px;background:var(--line);margin-top:11px;overflow:hidden}
+  .stat .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),#ffc46b);transition:width .4s var(--ease)}
+  .stat.ok .bar i{background:linear-gradient(90deg,#12b58a,#4fe0b0)}
+  .stat.warn .bar i{background:linear-gradient(90deg,#e0a43c,#f7cd74)}
+  .stat:nth-child(1){--tint:rgba(255,140,60,.30)}
+  .stat:nth-child(2){--tint:rgba(255,180,70,.26)}
+  .stat:nth-child(3){--tint:rgba(255,105,90,.24)}
+  .stat:nth-child(4){--tint:rgba(200,140,255,.22)}
+
+  /* ---------- buttons ---------- */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 15px;border-radius:999px;background:var(--chip);border:1px solid var(--line);color:var(--ink);font-weight:540;font-size:13.5px;letter-spacing:-.004em;box-shadow:0 1px 1px rgba(0,0,0,.06);transition:background-color .3s var(--ease),border-color .3s var(--ease),color .3s var(--ease),transform .18s var(--ease);white-space:nowrap}
+  .btn:hover{background:var(--chip-hover);border-color:var(--line-strong)}
+  .btn:active{transform:translateY(1px)}
+  .btn .ic{width:15px;height:15px}
+  .btn.primary{background:var(--accent);color:#fff;border-color:transparent;font-weight:600;box-shadow:0 1px 1px rgba(0,0,0,.06),0 6px 16px rgba(226,88,14,.30)}
+  .btn.primary:hover{background:var(--accent-hover);border-color:transparent}
+  .btn.linked{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
+  .btn.linked:hover{background:var(--accent-soft);border-color:var(--accent)}
+  .btn.ghost{background:transparent;border-color:transparent;box-shadow:none;color:var(--muted)}
+  .btn.ghost:hover{background:var(--chip);color:var(--ink)}
+  .btn.sm{height:28px;padding:0 11px;font-size:12px;gap:5px}
+  .btn.sm .ic{width:13px;height:13px}
+  .btn.lg{height:40px;padding:0 18px;font-size:13.5px}
+  .btn.danger{color:var(--red);background:var(--chip)}
+  .btn.danger:hover{background:var(--red-soft);border-color:rgba(214,58,76,.35)}
+  .btn[disabled]{opacity:.45;pointer-events:none;transform:none}
+  .icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;border:1px solid transparent;background:transparent;color:var(--muted);transition:background .14s,color .14s,border-color .14s}
+  .icon .ic{width:16px;height:16px}
+  .icon svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .icon:hover{background:var(--glass-strong);color:var(--ink)}
+  .icon.play{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
+  .icon.play:hover{background:var(--accent);color:#fff}
+  .icon.stop{background:var(--red-soft);color:var(--red)}
+  .icon.stop:hover{background:var(--red);color:#fff}
+  .icon.danger:hover{background:var(--red-soft);color:var(--red)}
+  .linkbtn{font-size:12px;color:var(--muted);text-decoration:none;padding:2px 0;font-weight:550}
+  .linkbtn:hover{color:var(--accent)}
+
+  /* ---------- chips / filters ---------- */
+  .chips{display:flex;gap:7px;padding:12px 14px 0;flex-wrap:wrap;flex:none;align-items:center}
+  .chip{height:32px;padding:0 13px;border-radius:999px;background:var(--glass-soft);border:1px solid var(--glass-border);font-size:12.5px;font-weight:560;color:var(--muted);backdrop-filter:blur(12px);transition:background .14s,color .14s,border-color .14s}
+  .chip:hover{background:var(--glass-strong);color:var(--ink)}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:620}
+  .chip.drop{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+
+  /* ---------- pages / table ---------- */
+  .page{flex:1;min-height:0;display:flex;flex-direction:column}
+  .page[hidden]{display:none}
+  .page.reveal{animation:pageIn .26s var(--ease) both}
+  .page.reveal .stat{animation:statIn .32s var(--ease) both}
+  .page.reveal .stat:nth-child(2){animation-delay:.04s}
+  .page.reveal .stat:nth-child(3){animation-delay:.08s}
+  .page.reveal .stat:nth-child(4){animation-delay:.12s}
+  @keyframes pageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes statIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  }
+  .table-wrap{margin:12px 14px 0;background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--r-lg);box-shadow:var(--shadow-sm),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);overflow-x:auto;overflow-y:hidden;display:flex;flex-direction:column;flex:1;min-height:0}
+  .tr{min-width:860px}
+  .tr{display:grid;grid-template-columns:32px 1.6fr .9fr 1.2fr 1fr 104px 124px;align-items:center;gap:12px;padding:0 18px}
+  .thead{height:42px;border-bottom:1px solid var(--line);background:var(--glass-soft);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;flex:none}
+  .tbody{overflow:auto;flex:1}
+  .row{height:68px;border-bottom:1px solid var(--line);transition:background .12s;box-sizing:border-box;position:relative}
+  #rows,#prows{position:relative}
+  #vspace>.row{position:absolute;left:0;right:0}
+  .row:last-child{border-bottom:0}
+  .row:hover{background:var(--glass-strong)}
+  .row.on{background:var(--accent-soft);box-shadow:inset 3px 0 var(--accent)}
+  .row input[type="checkbox"]{accent-color:var(--accent);width:15px;height:15px;cursor:pointer}
+  .who{display:flex;align-items:center;gap:11px;min-width:0}
+  .ava{width:36px;height:36px;border-radius:11px;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13.5px;letter-spacing:-.02em;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 14px rgba(30,40,90,.18)}
+  .who .nm{font-weight:620;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.005em}
+  .who .sub{font-size:11px;color:var(--faint);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .who .note-t{font-family:inherit;color:var(--muted);font-size:11.5px}
+  .cell{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .cell.mono{font-family:var(--mono);font-size:11.5px}
+  .tags{display:flex;gap:5px;overflow:hidden}
+  .tag{background:var(--glass-strong);color:var(--muted);border-radius:7px;padding:2px 8px;font-size:11px;font-weight:620;white-space:nowrap;max-width:90px;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--glass-border)}
+  .tag.a{background:var(--chip);color:var(--muted);border-color:var(--line)}
+  .tag.g{background:var(--green-soft);color:var(--green);border-color:transparent}
+  .tag.r{background:var(--red-soft);color:var(--red);border-color:transparent}
+  .tag.y{background:var(--amber-soft);color:var(--amber);border-color:transparent}
+  .pill{display:inline-flex;align-items:center;gap:6px;height:25px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:620;border:1px solid transparent}
+  .pill .dot{width:6px;height:6px;box-shadow:none}
+  .pill.ready{background:var(--glass-strong);color:var(--muted);border-color:var(--glass-border)}.pill.ready .dot{background:var(--faint)}
+  .pill.live{background:var(--green-soft);color:var(--green)}.pill.live .dot{background:var(--green);animation:pulse 1.6s infinite;box-shadow:0 0 0 3px var(--green-soft)}
+  .pill.launching{background:var(--amber-soft);color:var(--amber)}.pill.launching .dot{background:var(--amber)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .actions{display:flex;gap:4px;justify-content:flex-end}
+  .actions .icon.quiet{opacity:.45}
+  .row:hover .actions .icon.quiet,.row:focus-within .actions .icon.quiet{opacity:1}
+  .actions .icon.danger{opacity:.35}
+  .row:hover .actions .icon.danger,.row:focus-within .actions .icon.danger{opacity:1}
+  .empty{display:grid;place-items:center;gap:10px;padding:80px 20px;color:var(--muted);text-align:center;font-size:13px}
+  .empty .big{width:56px;height:56px;border-radius:16px;background:var(--accent-soft);border:1px solid var(--accent-line);display:grid;place-items:center}
+  .empty .big .ic{width:26px;height:26px;color:var(--accent)}
+  .broken-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px;padding:10px 14px;border-radius:11px;background:var(--amber-soft);border:1px solid rgba(180,118,26,.3);color:var(--amber);font-size:12.5px}
+  .broken-bar code{background:var(--glass-strong);padding:1px 5px;border-radius:4px;border:1px solid var(--line);font-family:var(--mono);font-size:11.5px}
+  .head-actions{display:flex;gap:6px;align-items:center}
+
+  /* ---------- context menu / bulk ---------- */
+  .ctx{position:fixed;z-index:50;min-width:176px;background:var(--glass-strong);border:1px solid var(--glass-border);border-radius:13px;box-shadow:var(--shadow-md);backdrop-filter:blur(26px) saturate(160%);padding:5px;display:none}
+  .ctx.on{display:block}
+  .ctx button{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:8px;font-size:12.5px;font-weight:550;color:var(--ink)}
+  .ctx button:hover{background:var(--accent-soft);color:var(--accent)}
+  .bulkbar{display:none;align-items:center;gap:8px;margin:12px 14px 0;padding:7px 8px 7px 14px;background:var(--glass-strong);border:1px solid var(--glass-border);border-radius:13px;font-size:12.5px;box-shadow:var(--shadow-md);backdrop-filter:blur(22px);position:sticky;top:0;z-index:5}
+  .bulkbar.on{display:flex}
+  .bulkbar b{font-weight:620}
+  .bulkbar .btn{height:30px;padding:0 10px;font-size:12px;box-shadow:none}
+
+  /* ---------- event feed ---------- */
+  .feed{margin:12px 14px 0;background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(24px) saturate(160%)}
+  .ev{display:grid;grid-template-columns:150px 120px 1fr 160px;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);font-size:12.5px;align-items:center}
+  .ev:last-child{border-bottom:0}
+  .ev .k{font-weight:620}
+  .ev .t{color:var(--faint);font-family:var(--mono);font-size:11.5px}
+  .ev .d{color:var(--muted);word-break:break-word}
+  .ev .tag{justify-self:end}
+
+  /* ---------- drawer ---------- */
+  .scrim{position:fixed;inset:0;background:var(--scrim);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .locked .scrim{display:none}
+  .drawer{position:fixed;top:12px;right:12px;bottom:12px;height:auto;width:540px;max-width:96vw;background:var(--glass-strong);border:1px solid var(--glass-border);border-radius:22px;z-index:21;transform:translateX(calc(100% + 24px));transition:transform .28s cubic-bezier(.32,.72,0,1);display:flex;flex-direction:column;box-shadow:var(--shadow-lg),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(30px) saturate(170%);-webkit-backdrop-filter:blur(30px) saturate(170%)}
+  .drawer.on{transform:none}
+  .dh{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid var(--line);flex:none}
+  .dh .ava{width:42px;height:42px;border-radius:13px;font-size:16px}
+  .dh h2{margin:0;font-size:16.5px;font-weight:680;letter-spacing:-.015em}
+  .dh .meta{font-size:11.5px;color:var(--muted);font-family:var(--mono);margin-top:2px}
+  .db{padding:18px 22px 22px;overflow:auto;flex:1}
+  .tabs{display:flex;gap:3px;background:var(--glass-soft);border:1px solid var(--glass-border);border-radius:12px;padding:4px;margin-bottom:18px}
+  .tab{flex:1;height:31px;border-radius:8px;font-size:12.5px;font-weight:620;color:var(--muted);transition:background .14s,color .14s}
+  .tab:hover{color:var(--ink)}
+  .tab.on{background:var(--glass-strong);color:var(--ink);box-shadow:var(--shadow-xs)}
+  .df{display:flex;gap:8px;padding:14px 22px;border-top:1px solid var(--line);background:transparent;flex:none}
+  .df .btn{flex:1}
+  .df .btn.primary{flex:1.4}
+  .kv{display:grid;grid-template-columns:126px 1fr;gap:9px 14px;font-size:12.5px;margin:0}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0;word-break:break-word;font-family:var(--mono);font-size:11.5px}
+  .kv dd.ua{font-size:11px;line-height:1.5}
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .metric{border:1px solid var(--glass-border);border-radius:14px;padding:12px 14px;background:var(--glass-soft);box-shadow:inset 0 1px 0 var(--glass-edge)}
+  .metric .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:700}
+  .metric .v{font-size:15px;font-weight:650;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.01em}
+  .metric.wide{grid-column:1/-1}
+  .metric .v.small{font-size:12px;font-weight:500;white-space:normal;line-height:1.45}
+  .status-box{border-radius:12px;padding:11px 13px;font-size:12.5px;margin-bottom:14px;background:var(--glass-soft);color:var(--muted);border:1px solid var(--glass-border)}
+  .status-box.ok{background:var(--green-soft);border-color:rgba(15,157,110,.32);color:var(--green)}
+  .status-box.err{background:var(--red-soft);border-color:rgba(214,58,76,.34);color:var(--red)}
+  .status-box.busy{background:var(--amber-soft);border-color:rgba(180,118,26,.34);color:var(--amber)}
+  .status-box pre{white-space:pre-wrap;word-break:break-word;font-size:11px;margin:6px 0 0;max-height:220px;overflow:auto;font-family:var(--mono)}
+
+  /* ---------- collapsible sections ---------- */
+  details.sec{border:1px solid var(--glass-border);border-radius:14px;background:var(--glass);box-shadow:inset 0 1px 0 var(--glass-edge);margin-bottom:10px;overflow:hidden;backdrop-filter:blur(18px)}
+  details.sec>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:12px 15px;font-weight:620;font-size:12.5px;cursor:pointer;user-select:none;transition:background .12s}
+  details.sec>summary::-webkit-details-marker{display:none}
+  details.sec>summary:after{content:"";width:6px;height:6px;border-right:1.7px solid var(--faint);border-bottom:1.7px solid var(--faint);transform:rotate(-45deg);transition:transform .16s var(--ease);margin-left:auto;flex:none}
+  details.sec[open]>summary:after{transform:rotate(45deg)}
+  details.sec>summary:hover{background:var(--glass-soft)}
+  details.sec>summary .badge{margin-left:2px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:1;min-width:0;background:transparent;border:0;padding:0;color:var(--faint);font-size:11.5px;font-weight:550}
+  details.sec>.body{padding:2px 15px 15px;display:grid;gap:11px}
+  details.sec>.body>.field,details.sec>.body>.rowline{margin:0}
+  details.sec.danger{border-color:rgba(214,58,76,.3)}
+  details.sec.danger>summary{color:var(--red)}
+
+  /* ---------- forms ---------- */
+  .field{display:grid;gap:6px;min-width:0}
+  .field.row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);display:grid;gap:12px;align-items:start}
+  .field label{font-size:12px;font-weight:600;color:var(--muted);line-height:1.5}
+  .field>.inp,.field>.inline{min-width:0}
+  .ov-field{display:grid;gap:6px;min-width:0}
+  .ov-field .pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+  .sec-head{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+  .sec-head .hint{margin:0}
+  .set-num{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+  .set-num select{width:150px}
+
+  .field small{color:var(--faint);font-size:11.5px;line-height:1.45}
+  .field input,.field textarea,.field select,.inp{border:1px solid var(--glass-border);border-radius:10px;padding:0 11px;height:37px;background:var(--glass-strong);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);outline:0;font-size:13px;transition:border-color .14s,box-shadow .14s,background .14s;width:100%}
+  .field textarea,textarea.inp{height:auto;padding:8px 11px;resize:none;line-height:1.45}
+  .field input::placeholder,.field textarea::placeholder,.inp::placeholder{color:var(--faint)}
+  .field input:focus,.field textarea:focus,.field select:focus,.inp:focus{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft)}
+  select.inp,.field select{appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;cursor:pointer}
+  .rowline{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:7px 0}
+  .rowline span{font-size:12.5px}
+  .rowline b{font-weight:620}
+  .rowline small{font-size:11.5px;line-height:1.45}
+  .inline{display:flex;gap:8px;align-items:center}
+  .inline input{flex:1;min-width:0}
+  .seg{display:inline-flex;background:var(--glass-soft);border:1px solid var(--glass-border);border-radius:10px;padding:3px;gap:2px}
+  .seg button{height:27px;padding:0 11px;border-radius:7px;font-size:12px;font-weight:620;color:var(--muted);transition:background .14s,color .14s}
+  .seg button:hover{color:var(--ink)}
+  .seg button.on{background:var(--glass-strong);color:var(--ink);box-shadow:var(--shadow-xs)}
+  .sw{position:relative;display:inline-block;width:36px;height:20px;flex:none}
+  .sw input{opacity:0;width:0;height:0;position:absolute}
+  .sw i{position:absolute;inset:0;background:var(--line-strong);border:1px solid var(--glass-border);border-radius:999px;transition:background .16s,border-color .16s;cursor:pointer}
+  .sw i:before{content:"";position:absolute;width:14px;height:14px;left:2px;top:2px;background:#fff;border-radius:50%;transition:transform .16s var(--ease);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .sw input:checked + i{background:var(--accent);border-color:transparent}
+  .sw input:checked + i:before{transform:translateX(16px)}
+  .sw input:focus-visible + i{outline:2px solid var(--accent);outline-offset:2px}
+  .hint{font-size:12px;color:var(--muted);line-height:1.5;margin:0}
+
+  /* ---------- modal / toast ---------- */
+  .modal{position:fixed;z-index:30;top:50%;left:50%;transform:translate(-50%,-48%) scale(.97);width:480px;max-width:94vw;max-height:86vh;background:var(--glass-strong);border:1px solid var(--glass-border);border-radius:22px;box-shadow:var(--shadow-lg),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(30px) saturate(170%);-webkit-backdrop-filter:blur(30px) saturate(170%);opacity:0;pointer-events:none;transition:opacity .18s,transform .22s var(--ease);overflow:hidden;display:flex;flex-direction:column}
+  .modal.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+  #modal{width:720px}
+  .mh{padding:20px 22px 8px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex:none}
+  .mh h3{margin:0;font-size:17px;font-weight:680;letter-spacing:-.015em}
+  .mh p{margin:4px 0 0;font-size:12.5px;color:var(--muted);line-height:1.45}
+  .mb{padding:10px 22px 18px;display:flex;flex-direction:column;gap:13px;overflow:auto}
+  .mb>*{flex:none}
+  .mf{display:flex;gap:8px;justify-content:flex-end;padding:14px 22px;background:transparent;border-top:1px solid var(--line);flex:none}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);z-index:40;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:12.5px;font-weight:560;opacity:0;transition:.22s var(--ease);pointer-events:none;box-shadow:var(--shadow-lg);max-width:70vw}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .toast.err{background:var(--red);color:#fff}
+  .spin{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;display:inline-block;vertical-align:-2px;margin-right:8px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .noise-row{display:flex;flex-wrap:wrap;gap:10px 18px}
+  .noise-row label{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink);cursor:pointer}
+  .noise-row .sw{width:32px;height:18px}
+  .noise-row .sw i:before{width:12px;height:12px}
+  .noise-row .sw input:checked + i:before{transform:translateX(14px)}
+  .form-note{font-size:11.5px;color:var(--faint);line-height:1.45;margin:0}
+
+
+  /* ---------- Dolphin-compatible profile editor ---------- */
+  .dedit{width:min(1120px,96vw);height:88vh;max-height:92vh;background:var(--glass-strong)}
+  .de-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 24px 0;flex:none}
+  .de-head h3{margin:0;font-size:20px;font-weight:680;letter-spacing:-.015em}
+  .de-tabs{display:flex;gap:22px;margin-top:12px}
+  .de-tabs button{position:relative;padding:6px 0 10px;font-size:13.5px;font-weight:620;color:var(--muted);border-bottom:2px solid transparent;transition:color .14s,border-color .14s}
+  .de-tabs button:hover{color:var(--ink)}
+  .de-tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+  .de-body{display:grid;grid-template-columns:minmax(0,1fr) 305px;gap:16px;padding:12px 18px 8px 22px;flex:1;min-height:0}
+  .de-main{overflow:auto;padding-right:6px;display:flex;flex-direction:column;gap:0;min-width:0}
+  .de-main details.sec{margin-bottom:12px;flex:none}
+  .de-main details.sec>.body{gap:12px}
+  .de-row{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;align-items:center;min-width:0}
+  .de-row>label,.de-row .de-lab{font-size:12px;font-weight:600;color:var(--muted);line-height:1.45}
+  .de-row .de-ctrl{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .de-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+  .de-seg{flex-wrap:wrap;max-width:100%}
+  .de-seg button{white-space:nowrap}
+  .de-seg button:disabled{opacity:.42;cursor:not-allowed;text-decoration:none}
+  .de-seg button:disabled:hover{color:var(--muted)}
+  .de-chips{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+  .de-chip{min-width:34px;height:30px;padding:0 11px;border-radius:9px;border:1px solid var(--glass-border);background:var(--glass-strong);font-size:12.5px;font-weight:620;color:var(--ink);transition:background .14s,color .14s,border-color .14s}
+  .de-chip:hover{border-color:var(--accent-line)}
+  .de-chip.on{background:var(--accent);color:#fff;border-color:transparent}
+  .de-chips .inp{width:78px;height:30px;padding:0 8px;font-size:12.5px}
+  .de-chips small{color:var(--muted);font-size:12px}
+  .de-urls{display:grid;gap:7px}
+  .de-url{display:flex;gap:6px;align-items:center}
+  .de-url .icon{width:30px;height:30px;flex:none;border-radius:9px;display:grid;place-items:center;color:var(--muted);background:var(--glass-soft);border:1px solid var(--glass-border);font-size:17px;line-height:1}
+  .de-url .icon:hover{color:var(--red);border-color:var(--red)}
+  .linkbtn{font-size:12px;font-weight:620;color:var(--accent);padding:2px 0;text-align:left}
+  .linkbtn:hover{text-decoration:underline}
+  .de-add{display:inline-flex;align-items:center;gap:5px;justify-self:start}
+  .de-add .ic{width:13px;height:13px}
+  .de-proxybar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .de-proxycard{border:1px solid var(--glass-border);border-radius:11px;background:var(--glass-soft);padding:9px 11px;display:grid;gap:4px;font-size:12px;color:var(--muted)}
+  .de-proxycard b{color:var(--ink);font-family:var(--mono);font-size:11.5px;word-break:break-all}
+  .de-warn{color:var(--amber);font-size:11.5px;line-height:1.45;margin:0;background:var(--amber-soft);border:1px solid rgba(180,118,26,.25);border-radius:9px;padding:8px 10px}
+  .de-switches{display:grid;gap:8px}
+  .de-switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0}
+  .de-switch-row span{font-size:12.5px}
+  .de-note-dots{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .de-note-dots span{font-size:12px;color:var(--muted);margin-right:2px}
+  .de-dot{width:20px;height:20px;border-radius:50%;border:2px solid transparent;padding:0;box-shadow:inset 0 0 0 2px var(--glass-strong)}
+  .de-dot.on{border-color:var(--ink);transform:scale(1.08)}
+  .de-dot.red{background:#ef4b5f}.de-dot.orange{background:#ff9442}.de-dot.yellow{background:#f2c94c}.de-dot.green{background:#3ddc97}.de-dot.blue{background:#3b9dff}.de-dot.purple{background:#a06bff}
+  .de-sum{background:var(--glass);border:1px solid var(--glass-border);border-radius:16px;padding:16px 16px 14px;overflow:auto;box-shadow:inset 0 1px 0 var(--glass-edge);min-width:0}
+  .de-sum-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .de-sum-title{font-size:12px;font-weight:760;letter-spacing:.09em;color:var(--ink)}
+  .de-newfp{font-size:10px;font-weight:760;letter-spacing:.08em;color:var(--accent);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .de-newfp:hover{text-decoration:underline}
+  .de-newfp::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block}
+  .de-kv{display:grid;grid-template-columns:92px minmax(0,1fr);gap:9px 10px;margin:0;font-size:12px;align-items:start}
+  .de-kv dt{color:var(--muted);font-weight:560}
+  .de-kv dd{margin:0;color:var(--ink);word-break:break-word;font-weight:520;line-height:1.45;min-width:0}
+  .de-kv dd.de-ua{font-size:11px;line-height:1.5}
+  .de-foot{display:flex;align-items:center;gap:12px;padding:13px 22px;border-top:1px solid var(--line);flex:none;flex-wrap:wrap}
+  .de-foot .grow{flex:1}
+  .de-sync{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:not-allowed;opacity:.75}
+  .de-sync .sw input:disabled + i{cursor:not-allowed}
+  @media (max-width:980px){
+    .de-body{grid-template-columns:minmax(0,1fr)}
+    .de-sum{display:none}
+  }
+  @media (max-width:620px){
+    .de-grid2{grid-template-columns:1fr}
+    .de-row{grid-template-columns:1fr;gap:5px}
+  }
+
+  /* ---------- checks ---------- */
+  .checks{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+  .chk{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:start;border:1px solid var(--glass-border);border-radius:11px;padding:9px 11px;background:var(--glass-soft)}
+  .chk .ico{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff}
+  .chk.pass .ico{background:var(--green)}.chk.warn .ico{background:var(--amber)}.chk.fail .ico{background:var(--red)}.chk.info .ico{background:var(--faint)}
+  .chk b{font-size:12.5px;display:block}
+  .chk span{font-size:11.5px;color:var(--muted);word-break:break-word;font-family:var(--mono)}
+  .sh{cursor:pointer;user-select:none;white-space:nowrap;transition:color .12s}
+  .sh:hover{color:var(--ink)}
+
+  /* ---------- misc ---------- */
+  .section{background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--r-lg);box-shadow:var(--shadow-sm),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(20px);padding:18px;margin:0 14px 12px}
+  .section h3{margin:0 0 4px;font-size:14px}
+  .section p.hint{margin:0 0 14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .mono{font-family:var(--mono)}
+  .scroll{flex:1;overflow:auto;padding:12px 0 20px}
+  .settings-wrap{margin:0 14px}
+  .chips-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .meta-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .tile-actions{display:none;gap:8px}
+  .tile-actions.on{display:flex}
+  .status-note{display:block;width:100%}
+  .skeleton{height:68px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,transparent 0%,var(--glass-strong) 50%,transparent 100%);background-size:200% 100%;animation:skel 1.1s infinite;display:grid;grid-template-columns:32px 1.6fr .9fr 1.2fr 1fr 104px 124px;gap:12px;padding:0 18px;align-items:center}
+  .skeleton i{height:11px;border-radius:5px;background:var(--line-strong);display:block}
+  @keyframes skel{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+  @media (max-width:1120px){
+    .app{gap:10px;padding:0 10px 10px}
+    .titlebar .brand{padding-left:24px;width:200px}
+    .top{gap:8px;padding:6px 10px 0}
+    .top h1{font-size:25px}
+    .top .sub{font-size:12px}
+    .search{width:210px;min-width:150px;flex:0 1 210px}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 10px 0}
+    .stat{padding:11px 13px 10px;border-radius:15px}
+    .stat .v{font-size:21px;margin-top:4px}
+    .stat .bar{margin-top:8px}
+    .chips{padding:10px 10px 0}
+    .table-wrap,.feed,.settings-wrap{margin-left:10px;margin-right:10px}
+    .page .table-wrap{margin-top:10px}
+    .section{margin-left:10px;margin-right:10px;padding:14px}
+    .bulkbar{margin-left:10px;margin-right:10px}
+    .titlebar .brand b{font-size:13px}
+    body.side-collapsed .titlebar .brand{padding-left:24px;width:200px}
+  }
+</style>
+</head>
+<body>
+<script>try{if(localStorage.getItem("ad_side")==="1")document.body.classList.add("side-collapsed")}catch{}</script>
+<div class="titlebar" data-tauri-drag-region>
+  <div class="brand"><div class="mark"><img src="logo.png" alt="Rustyfox Anty logo"></div>
+    <div><b>Rustyfox Anty</b></div></div>
+  <div class="tb-drag" data-tauri-drag-region></div>
+  <div class="tb-controls">
+    <button id="tb-min" aria-label="Minimize"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="tb-max" aria-label="Maximize"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+    <button id="tb-close" class="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+</div>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="side-head">
+      <button type="button" class="side-toggle" id="side-toggle" title="Collapse sidebar" aria-label="Collapse sidebar" aria-controls="side" aria-expanded="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
+    </div>
+    <button class="nav on" data-page="profiles" title="Profiles">
+      <i class="ic ic-browser"></i><span class="nav-t">Profiles</span><span class="n" id="n-profiles">0</span>
+    </button>
+    <button class="nav" data-page="proxies" title="Proxies">
+      <i class="ic ic-globe"></i><span class="nav-t">Proxies</span><span class="n" id="n-proxies">0</span>
+    </button>
+    <button class="nav" data-page="activity" title="Activity">
+      <i class="ic ic-pulse"></i><span class="nav-t">Activity</span>
+    </button>
+    <div class="nav-label">System</div>
+    <button class="nav" data-page="settings" title="Settings">
+      <i class="ic ic-sliders"></i><span class="nav-t">Settings</span>
+    </button>
+    <div class="spacer"></div>
+    <div class="side-field">
+      <label id="theme-lab">Theme</label>
+      <div class="dd" id="theme-dd">
+        <button type="button" class="dd-btn" id="theme-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="theme-lab theme-label">
+          <i class="ic ic-sunmoon"></i><span id="theme-label">Auto (system)</span><i class="ic ic-chevron dd-arrow"></i>
+        </button>
+        <div class="dd-menu" id="theme-menu" role="listbox" aria-labelledby="theme-lab" hidden>
+          <button type="button" role="option" data-theme="auto">Auto (system)</button>
+          <button type="button" role="option" data-theme="light">Light</button>
+          <button type="button" role="option" data-theme="dark">Dark</button>
+        </div>
+      </div>
+    </div>
+    <div class="engine" id="engine-box"><span class="dot off"></span><span id="engine">Engine…</span>
+      <button class="btn ghost sm" id="engine-update" title="Check for a newer Chrome for Testing build"><i class="ic ic-refresh"></i><span class="lbl">Update</span></button>
+    </div>
+  </aside>
+
+  <section class="main">
+    <div class="up-banner" id="up-banner" role="status" hidden>
+      <i class="ic ic-refresh"></i>
+      <span class="t" id="up-text"></span>
+      <span class="grow"></span>
+      <button class="btn primary" id="up-install">Update</button>
+      <button class="btn ghost sm" id="up-later" title="Hide this notice until the next start">Later</button>
+    </div>
+    <!-- PROFILES -->
+    <div class="page" id="page-profiles">
+      <div class="top">
+        <div class="title"><div class="hrow"><h1>Profiles</h1><span class="count" id="count">0</span></div><div class="sub" id="p-sub">Isolated browser identities with deterministic fingerprints</div></div>
+        <div class="grow"></div>
+        <label class="search"><i class="ic ic-search"></i>
+          <input id="q" placeholder="Search name, tag, group, proxy…" aria-label="Search profiles">
+        </label>
+        <button class="btn ghost" id="more" title="More actions" aria-label="More actions"><i class="ic ic-dots"></i></button>
+        <button class="btn primary lg" id="new">
+          <i class="ic ic-plus"></i>New profile
+        </button>
+      </div>
+      <div class="chips" style="padding-bottom:0" id="more-bar" hidden>
+        <button class="btn sm" id="refresh" title="Reload from disk">Reload</button>
+        <button class="btn sm" id="stop-all" title="Close every running browser">Stop all</button>
+        <button class="btn sm" id="tile" title="Arrange running windows in a grid">Tile</button>
+        <button class="btn sm" id="cascade" title="Cascade running windows (overlapping, every title bar reachable)">Cascade</button>
+      </div>
+      <div class="stats" id="p-stats"></div>
+      <div class="chips" id="chips"></div>
+      <div class="bulkbar" id="bulk">
+        <b id="bulk-n">0 selected</b>
+        <div style="flex:1"></div>
+        <button class="btn" id="bulk-launch">Launch</button>
+        <button class="btn" id="bulk-geo" title="Assign a checked proxy whose exit is in a country, and align clock/locale to it">Proxy by geo…</button>
+        <button class="btn" id="bulk-stop">Stop</button>
+        <button class="btn" id="bulk-del">Delete</button>
+        <button class="btn" id="bulk-clear">Clear</button>
+      </div>
+      <div class="table-wrap">
+        <div class="tr thead">
+          <span><input type="checkbox" id="sel-all" aria-label="Select all visible profiles"></span><span class="sh" data-sort="name">Profile</span><span class="sh" data-sort="group">Group</span><span>Tags</span><span class="sh" data-sort="proxy">Proxy</span><span class="sh" data-sort="status">Status</span><span style="text-align:right">Actions</span>
+        </div>
+        <div class="tbody" id="rows"></div>
+      </div>
+    </div>
+
+    <!-- PROXIES -->
+    <div class="page" id="page-proxies" hidden>
+      <div class="top">
+        <div class="title"><div class="hrow"><h1>Proxies</h1></div><div class="sub">Exit nodes and geo checks for every profile</div></div>
+        <div class="grow"></div>
+        <button class="btn" id="p-check-all"><i class="ic ic-check"></i>Check all</button>
+        <button class="btn primary" id="p-new"><i class="ic ic-plus"></i>Add proxy</button>
+      </div>
+      <div class="stats" id="px-stats"></div>
+      <div class="table-wrap">
+        <div class="tr thead" style="grid-template-columns:1fr 1.2fr 1fr 90px 1.3fr 120px">
+          <span>Label</span><span>Address</span><span>Group</span><span>Latency</span><span>Exit / status</span><span style="text-align:right">Actions</span>
+        </div>
+        <div class="tbody" id="prows"></div>
+      </div>
+    </div>
+
+    <!-- ACTIVITY -->
+    <div class="page" id="page-activity" hidden>
+      <div class="top"><div class="title"><div class="hrow"><h1>Activity</h1><span class="count" id="acount">0</span></div><div class="sub">Every launch, check and save in one audit trail</div></div><div class="grow"></div>
+      </div>
+      <div class="chips" id="a-filters" style="padding-top:10px">
+        <input id="a-q" class="inp" placeholder="Filter by profile, detail…" style="min-width:220px" aria-label="Filter activity">
+        <select id="a-kind" class="inp" style="width:170px" aria-label="Event kind"><option value="">All kinds</option></select>
+        <div class="seg" id="a-status" role="group" aria-label="Event status">
+          <button data-st="" class="on">Any</button><button data-st="ok">OK</button><button data-st="fail">Failed</button>
+        </div>
+      </div>
+      <div class="scroll"><div class="feed" id="feed"></div></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="page" id="page-settings" hidden>
+      <div class="top"><div class="title"><div class="hrow"><h1>Settings</h1></div><div class="sub">Defaults for launches, security and portability</div></div><div class="grow"></div>
+        <button class="btn primary" id="s-save">Save settings</button>
+      </div>
+      <div class="scroll">
+        <div class="settings-wrap">
+        <details class="sec" open><summary>Interface <span class="badge tag">app-wide</span></summary><div class="body">
+          <div class="rowline"><span><b>Language</b><br><small style="color:var(--muted)">Interface language for the whole app. Applies immediately.</small></span>
+            <div class="dd dd-inline" id="lang-dd">
+              <button type="button" class="dd-btn" id="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
+                <i class="ic ic-globe"></i><span id="lang-label">English</span><i class="ic ic-chevron dd-arrow"></i>
+              </button>
+              <div class="dd-menu" id="lang-menu" role="listbox" aria-label="Language" hidden>
+                <button type="button" role="option" data-lang="en">English</button>
+                <button type="button" role="option" data-lang="ru">Русский</button>
+              </div>
+            </div></div>
+        </div></details>
+        <details class="sec"><summary>Launch <span class="badge tag">defaults</span></summary><div class="body">
+          <p class="hint" style="margin:0">Headless is faster but detectable. Prefer headed launches for real accounts.</p>
+          <div class="rowline"><span><b>Launch headless by default</b><br><small style="color:var(--muted)">New launches start without a window unless turned off here.</small></span>
+            <label class="sw"><input type="checkbox" id="s-headless"><i></i></label></div>
+          <div class="rowline"><span><b>Keep browser logs</b><br><small style="color:var(--muted)">Writes profiles/&lt;id&gt;/chrome.log for diagnosing crashes.</small></span>
+            <label class="sw"><input type="checkbox" id="s-logs"><i></i></label></div>
+          <div class="rowline"><span><b>Max profiles running at once</b><br><small style="color:var(--muted)">A launch past this limit is refused. 0 means no limit; each live profile costs ~300-600&nbsp;MB RAM.</small></span>
+            <select class="inp" id="s-max" style="width:150px" aria-label="Max profiles running at once">
+              <option value="5">5</option><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="0">Unlimited (0)</option>
+            </select></div>
+          <div class="rowline"><span><b>Encrypt profile data at rest</b><br><small style="color:var(--muted)">Seals cookies, logins and storage with Windows DPAPI whenever a browser closes; unlocked on launch. Same account only.</small></span>
+            <label class="sw"><input type="checkbox" id="s-encrypt"><i></i></label></div>
+        </div></details>
+        <details class="sec"><summary>Security <span class="badge tag" id="s-vault-state">DPAPI</span></summary><div class="body">
+          <p class="hint" style="margin:0" id="s-vault-note">Off — DPAPI only.</p>
+          <div class="rowline"><span><b>Master password</b></span>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input class="inp" type="password" id="s-vault-pw" placeholder="password" autocomplete="new-password" style="width:150px" hidden>
+              <button class="btn" id="s-vault-toggle">Enable…</button>
+            </div></div>
+        </div></details>
+        <details class="sec"><summary>Automation API <span class="badge tag" id="s-api-state">off</span></summary><div class="body">
+          <p class="hint" style="margin:0">A localhost HTTP API for scripts. It is off until you start it; the token below authorises every request.</p>
+          <div class="rowline"><span><b>Enable on boot</b></span>
+            <label class="sw"><input type="checkbox" id="s-api-enabled"><i></i></label></div>
+          <div class="field"><label>Port</label><input id="s-api-port" class="inp" type="number" min="1024" max="65535"></div>
+          <div class="field"><label>Token</label>
+            <div class="inline"><input id="s-api-token" class="mono inp" readonly>
+              <button class="btn sm" id="s-copy">Copy</button>
+              <button class="btn sm" id="s-rotate">Rotate</button></div></div>
+          <div class="rowline"><span><b>Server</b> <span id="s-api-status" style="color:var(--muted)">not started</span></span>
+            <button class="btn sm" id="s-start-api">Start API</button></div>
+          <pre class="mono" style="background:var(--glass-soft);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:11.5px;overflow:auto;margin:0">curl -H "X-API-Key: &lt;token&gt;" http://127.0.0.1:&lt;port&gt;/api/v1/profiles</pre>
+        </div></details>
+        <details class="sec"><summary>Scheduler</summary><div class="body">
+          <p class="hint" style="margin:0">Launch or stop profiles at a set time. Repeats shorter than 60&nbsp;s are clamped; missed slots after downtime are skipped, not burst.</p>
+          <div id="sch-list"></div>
+          <div class="inline" style="gap:8px;flex-wrap:wrap">
+            <select id="sch-action" class="inp" style="width:140px"><option value="launch">Launch</option><option value="stop">Stop</option></select>
+            <select id="sch-profile" class="inp" multiple size="3" style="min-width:180px" title="Ctrl/Shift-click to pick several"></select>
+            <input id="sch-at" class="inp" type="datetime-local">
+            <select id="sch-repeat" class="inp" style="width:160px" aria-label="Repeat">
+              <option value="0">Once</option><option value="300">Every 5 min</option><option value="900">Every 15 min</option><option value="1800">Every 30 min</option><option value="3600">Every hour</option><option value="21600">Every 6 hours</option><option value="86400">Every day</option>
+            </select>
+            <button class="btn sm" id="sch-add">Add task</button>
+            <button class="btn sm" id="sch-run">Run due</button>
+          </div>
+        </div></details>
+        <details class="sec"><summary>Engine</summary><div class="body">
+          <p class="hint" style="margin:0">The browser binary every profile is launched from.</p>
+          <dl class="kv" style="margin:0"><dt>Path</dt><dd id="s-engine-path">—</dd><dt>Data root</dt><dd id="s-root">—</dd></dl>
+        </div></details>
+        <details class="sec" id="up-sec"><summary>Updates <span class="badge tag" id="up-sec-state">—</span></summary><div class="body">
+          <p class="hint" style="margin:0">New Rustyfox Anty builds are published on GitHub Releases and checked when the app starts. Installing replaces only the app; profiles, proxies, settings and the browser engine stay in place.</p>
+          <div class="rowline"><span><b id="up-state">Installed version</b><br><small style="color:var(--muted)" id="up-current">—</small></span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+              <button class="btn" id="up-check">Check now</button>
+              <button class="btn primary" id="up-install2" hidden>Update to <span id="up-ver"></span></button>
+            </div></div>
+          <div class="up-progress" id="up-progress" hidden><i id="up-progress-bar"></i></div>
+          <div class="up-note" id="up-note"></div>
+        </div></details>
+        <details class="sec"><summary>Backup &amp; portability <span class="badge tag">only when needed</span></summary><div class="body">
+          <p class="hint" style="margin:0">A bundle holds profiles and proxies, never cookies or browser data. A backup also carries templates, schedule and settings.</p>
+          <div class="inline" style="gap:10px;flex-wrap:wrap">
+            <button class="btn" id="s-export">Export bundle…</button>
+            <button class="btn" id="s-import">Import bundle…</button>
+            <button class="btn" id="s-import-csv">Import CSV/JSON…</button>
+          </div>
+          <div class="inline" style="gap:10px;flex-wrap:wrap">
+            <button class="btn" id="s-backup">Backup all data…</button>
+            <button class="btn" id="s-restore">Restore backup…</button>
+          </div>
+          <div class="rowline"><span><b>Automatic backups to keep</b><br><small style="color:var(--muted)">How many backup-*.json files stay in exports/. 0 = keep all.</small></span>
+            <select class="inp" id="s-bkeep" style="width:150px" aria-label="Automatic backups to keep">
+              <option value="5">5</option><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="0">Keep all (0)</option>
+            </select></div>
+        </div></details>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- drawer -->
+<div class="scrim" id="scrim"></div>
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Profile details">
+  <div class="dh">
+    <div class="ava" id="d-ava">?</div>
+    <div style="flex:1;min-width:0"><h2 id="d-name"></h2><div class="meta" id="d-id"></div></div>
+    <button class="icon" id="d-close" title="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="db">
+    <div class="tabs">
+      <button class="tab on" data-tab="overview">Overview</button>
+      <button class="tab" data-tab="fingerprint">Fingerprint</button>
+      <button class="tab" data-tab="privacy">Privacy</button>
+      <button class="tab" data-tab="data">Data</button>
+    </div>
+    <div id="tab-overview"></div>
+    <div id="tab-fingerprint" hidden></div>
+    <div id="tab-privacy" hidden></div>
+    <div id="tab-data" hidden></div>
+    <div class="status-box" id="status" hidden></div>
+  </div>
+  <div class="df">
+    <button class="btn primary lg" id="d-launch"><i class="ic ic-play"></i>Launch</button>
+  </div>
+</div>
+
+<!-- new profile -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
+  <div class="mh"><div><h3 id="m-title">New profile</h3><p>The whole fingerprint is derived from the name, so it is stable forever. Overrides below pin individual surfaces.</p></div>
+    <button class="icon" id="m-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="mb">
+    <div class="field row2"><div class="field"><label for="f-name">Name</label><input id="f-name" class="inp" placeholder="e.g. Facebook account 1"></div>
+      <div class="field"><label for="f-count">How many</label><select id="f-count" class="inp"><option value="1">1 profile</option><option value="5">5 profiles</option><option value="10">10 profiles</option><option value="25">25 profiles</option><option value="50">50 profiles</option></select></div></div>
+    <p class="form-note">More than one makes “Name 1…N” in a batch; the proxy list rotates round-robin.</p>
+    <div class="field row2">
+      <div class="field"><label for="f-proxy">Proxy</label><select id="f-proxy" class="inp"><option value="">Direct connection</option></select></div>
+      <div class="field"><label>Template</label>
+        <div class="inline"><select id="f-tpl" class="inp" style="flex:1"><option value="">No template</option></select>
+          <button class="btn ghost sm" id="f-tpl-del" title="Delete selected template" hidden>Delete</button></div></div>
+    </div>
+    <p class="form-note">Direct means the platform sees your real IP. A template prefills the fields below; explicit values here win.</p>
+    <div class="field row2">
+      <div class="field"><label>Start URL</label><input id="f-url" class="inp" placeholder="https://... (optional)"></div>
+      <div class="field"><label>Extra tabs (one per line)</label><textarea id="f-extra" class="inp" rows="1" placeholder="https://site-a.com"></textarea></div>
+    </div>
+    <div class="field row2">
+      <div class="field"><label>Group</label><input id="f-group" class="inp" placeholder="Marketing"></div>
+      <div class="field"><label>Tags</label><input id="f-tags" class="inp" placeholder="facebook, cold"></div>
+    </div>
+    <div class="field"><label>Note</label><textarea id="f-note" class="inp" rows="2" placeholder="login, 2FA backup codes…"></textarea></div>
+    <details class="sec" open id="f-fp-sec"><summary>Fingerprint overrides <span class="badge tag">optional · empty = auto from name</span></summary><div class="body">
+      <div class="field">
+        <div class="sec-head" style="margin-bottom:0"><label for="f-device-preset">Device preset</label>
+          <button type="button" class="btn sm" id="f-random" title="Random device, timezone and noise"><i class="ic ic-refresh"></i>Random</button></div>
+        <select id="f-device-preset" class="inp"><option value="">Auto (from name)</option></select>
+      </div>
+      <div class="field row2">
+        <div class="field"><label for="f-screen-preset">Screen</label>
+          <select id="f-screen-preset" class="inp" aria-label="Screen preset"></select>
+          <input id="f-screen" class="inp" placeholder="e.g. 1920x1080" aria-label="Screen override" hidden></div>
+        <div class="field"><label for="f-tz-preset">Timezone</label>
+          <select id="f-tz-preset" class="inp" aria-label="Timezone preset"></select>
+          <input id="f-tz" class="inp" placeholder="e.g. Europe/Berlin" aria-label="Timezone override" hidden></div>
+      </div>
+      <div class="field row2">
+        <div class="field"><label for="f-hw-preset">CPU threads</label>
+          <select id="f-hw-preset" class="inp" aria-label="CPU threads preset"></select>
+          <input id="f-hw" class="inp" placeholder="e.g. 8" aria-label="CPU threads override" hidden></div>
+        <div class="field"><label for="f-mem-preset">Device memory (GB)</label>
+          <select id="f-mem-preset" class="inp" aria-label="Memory preset"></select>
+          <input id="f-mem" class="inp" placeholder="e.g. 8" aria-label="Memory override" hidden></div>
+      </div>
+      <div class="field"><label for="f-webgl-preset">WebGL</label>
+        <select id="f-webgl-preset" class="inp" aria-label="WebGL preset"></select>
+        <input id="f-webgl" class="inp" placeholder="e.g. Google Inc. (Intel)|ANGLE (Intel, ...)" aria-label="WebGL override" hidden></div>
+      <div class="field"><label>Fingerprint noise</label>
+        <div class="noise-row" id="f-noise">
+          <label><span class="sw"><input type="checkbox" data-n="canvas" checked><i></i></span>Canvas</label>
+          <label><span class="sw"><input type="checkbox" data-n="audio" checked><i></i></span>Audio</label>
+          <label><span class="sw"><input type="checkbox" data-n="webgl" checked><i></i></span>WebGL</label>
+          <label><span class="sw"><input type="checkbox" data-n="fonts" checked><i></i></span>Font metrics</label>
+        </div></div>
+    </div></details>
+    <details class="sec"><summary>2FA authenticator (TOTP) <span class="badge tag">optional</span></summary><div class="body">
+      <div class="field"><label>Secret or otpauth:// URI</label><input id="f-totp" class="inp" placeholder="leave empty for none"></div>
+    </div></details>
+  </div>
+  <div class="mf"><button class="btn ghost" id="m-cancel">Cancel</button><button class="btn primary" id="m-create">Create profile</button></div>
+</div>
+
+<!-- proxy modal -->
+<!-- vault unlock: shown instead of the dashboard when the catalog is locked -->
+<div class="modal" id="vmodal" role="dialog" aria-modal="true" aria-labelledby="v-title" style="width:400px">
+  <div class="mh"><div><h3 id="v-title">Vault locked</h3><p>This catalog is encrypted with a master password. Enter it to unlock profiles for this run.</p></div></div>
+  <div class="mb">
+    <div class="field"><label>Master password</label><input type="password" id="v-pw" autocomplete="current-password" autofocus></div>
+    <p class="hint" id="v-note" style="margin-top:8px"></p>
+  </div>
+  <div class="mf"><button class="btn primary" id="v-unlock">Unlock</button></div>
+</div>
+
+<div class="modal" id="pmodal" role="dialog" aria-modal="true" aria-labelledby="p-title">
+  <div class="mh"><div><h3 id="p-title">Proxy</h3><p>One per line: <span class="mono">host:port:user:pass</span> or a full URL.</p></div>
+    <button class="icon" id="p-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="mb">
+    <div class="field"><label>Type</label><select id="p-scheme" class="inp"><option value="">Auto (from address)</option><option value="http">HTTP</option><option value="socks5">SOCKS5</option><option value="socks5h">SOCKS5 (remote DNS)</option></select></div>
+    <div class="field"><label>Address(es)</label><textarea id="p-input" rows="4" class="mono inp" placeholder="198.51.100.7:63488:user:pass"></textarea></div>
+    <details class="sec"><summary>Label &amp; group <span class="badge tag">optional</span></summary><div class="body">
+      <div class="field row2"><div class="field"><label>Label</label><input id="p-label" class="inp" placeholder="auto from host:port"></div>
+        <div class="field"><label>Group</label><input id="p-group" class="inp" placeholder="US residential"></div></div>
+    </div></details>
+  </div>
+  <div class="mf"><button class="btn ghost" id="p-cancel">Cancel</button><button class="btn primary" id="p-add">Add &amp; check</button></div>
+</div>
+
+<!-- confirm -->
+<div class="modal" id="cmodal" role="alertdialog" aria-modal="true" aria-labelledby="c-title" aria-describedby="c-text" style="width:420px">
+  <div class="mh"><div><h3 id="c-title">Confirm</h3><p id="c-text"></p></div></div>
+  <div class="mb" id="c-body" hidden><div class="field"><input id="c-inp" class="inp" style="width:100%" aria-label="Value"></div></div>
+  <div class="mf"><button class="btn ghost" id="c-no">Cancel</button><button class="btn danger" id="c-yes">Delete</button></div>
+</div>
+
+
+<!-- Dolphin-compatible profile editor -->
+<div class="modal dedit" id="dmodal" role="dialog" aria-modal="true" aria-labelledby="de-title">
+  <div class="de-head">
+    <div style="min-width:0">
+      <h3 id="de-title">New profile</h3>
+      <div class="de-tabs" role="tablist" aria-label="Profile editor sections">
+        <button type="button" class="on" id="de-tab-general" role="tab" aria-selected="true">General</button>
+        <button type="button" id="de-tab-advanced" role="tab" aria-selected="false">Advanced</button>
+      </div>
+    </div>
+    <button class="icon" id="de-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="de-body">
+    <div class="de-main" id="de-main" role="tabpanel"></div>
+    <aside class="de-sum" aria-label="Settings summary">
+      <div class="de-sum-head"><span class="de-sum-title">SUMMARY</span>
+        <button type="button" class="de-newfp" id="de-randomfp" title="Random device, timezone and noise">NEW FINGERPRINT</button></div>
+      <dl class="de-kv" id="de-summary"></dl>
+    </aside>
+  </div>
+  <div class="de-foot">
+    <label class="de-sync" title="Rustyfox Anty keeps profiles on this computer only"><span class="sw"><input type="checkbox" id="de-sync" disabled><i></i></span><span>Synchronize to cloud</span></label>
+    <div class="grow"></div>
+    <button class="btn ghost" id="de-cancel">Cancel</button>
+    <button class="btn primary" id="de-save"><i class="ic ic-check"></i>Save</button>
+  </div>
+</div>
+
+<div class="ctx" id="ctx"></div>
+<div class="toast" id="toast"></div>
+
+<script src="i18n.js"></script>
+<script>
+const invoke = window.__TAURI__.core.invoke;
+const $ = (id) => document.getElementById(id);
+{
+  const w = window.__TAURI__ && window.__TAURI__.window;
+  const cur = w && w.getCurrentWindow && w.getCurrentWindow();
+  if (cur) {
+    $("tb-min").onclick = () => cur.minimize();
+    $("tb-max").onclick = () => cur.toggleMaximize();
+    $("tb-close").onclick = () => cur.close();
+  }
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const S = { profiles: [], live: [], launching: [], proxies: [], settings: {}, audit: [], engine: {}, selected: null, tab: "overview", page: "profiles", filter: "all", q: "", sel: new Set(), apiStarted: false, settingsDirty: false, presets: null, engineUpdating: false, engineHasUpdate: null, engineChecked: false,
+  version: "", appUpdate: { state: "idle", latest: null, current: "", checked: false, dismissed: false, error: "", installed: "", notes: "" } };
+
+/* ---------------- sidebar collapse ---------------- */
+function setSide(collapsed) {
+  const on = !!collapsed;
+  document.body.classList.toggle("side-collapsed", on);
+  try { localStorage.setItem("ad_side", on ? "1" : "0"); } catch {}
+  const b = $("side-toggle");
+  if (b) {
+    b.setAttribute("aria-expanded", String(!on));
+    const tip = on ? "Expand sidebar" : "Collapse sidebar";
+    b.title = tip; b.setAttribute("aria-label", tip);
+  }
+}
+try { setSide(localStorage.getItem("ad_side") === "1"); } catch { setSide(false); }
+$("side-toggle").onclick = () => setSide(!document.body.classList.contains("side-collapsed"));
+
+/* ---------------- presets (bootstrap.presets, hardcoded fallback) ---------------- */
+const FALLBACK_TZ = [
+  { tz: "Europe/Moscow", language: "ru-RU" }, { tz: "Europe/Berlin", language: "de-DE" },
+  { tz: "Europe/London", language: "en-GB" }, { tz: "America/New_York", language: "en-US" },
+  { tz: "Asia/Tokyo", language: "ja-JP" }, { tz: "Europe/Paris", language: "fr-FR" },
+  { tz: "Asia/Almaty", language: "ru-KZ" },
+];
+const FALLBACK_DEVICES = [
+  { screen: "1920x1080", hw: "8", mem: "16", webgl: "Google Inc. (NVIDIA)|ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)", label: "1920x1080 · 8 cores · 16 GB · GTX 1660 SUPER" },
+  { screen: "1920x1080", hw: "4", mem: "8", webgl: "Google Inc. (Intel)|ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E92) Direct3D11 vs_5_0 ps_5_0, D3D11)", label: "1920x1080 · 4 cores · 8 GB · UHD 630" },
+  { screen: "2560x1440", hw: "8", mem: "32", webgl: "Google Inc. (NVIDIA)|ANGLE (NVIDIA, NVIDIA GeForce RTX 3070 (0x00002488) Direct3D11 vs_5_0 ps_5_0, D3D11)", label: "2560x1440 · 8 cores · 32 GB · RTX 3070" },
+  { screen: "1366x768", hw: "4", mem: "8", webgl: "Google Inc. (Intel)|ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11)", label: "1366x768 · 4 cores · 8 GB · UHD 620" },
+  { screen: "1920x1080", hw: "16", mem: "16", webgl: "Google Inc. (AMD)|ANGLE (AMD, AMD Radeon RX 6600 (0x000073FF) Direct3D11 vs_5_0 ps_5_0, D3D11)", label: "1920x1080 · 16 cores · 16 GB · RX 6600" },
+  { screen: "1920x1080", hw: "6", mem: "16", webgl: "Google Inc. (NVIDIA)|ANGLE (NVIDIA, NVIDIA GeForce GTX 1060 6GB (0x00001C03) Direct3D11 vs_5_0 ps_5_0, D3D11)", label: "1920x1080 · 6 cores · 16 GB · GTX 1060" },
+];
+function presets() {
+  const p = S.presets;
+  const tz = (p && Array.isArray(p.timezones) && p.timezones.length) ? p.timezones : FALLBACK_TZ;
+  const devices = (p && Array.isArray(p.devices) && p.devices.length) ? p.devices : FALLBACK_DEVICES;
+  return { tz, devices };
+}
+const NOISE_SETS = { all: ["canvas", "audio", "webgl", "fonts"], core: ["canvas", "audio", "webgl"], off: [] };
+const randPick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+// Select an option by value, appending it when the stored value is not one of
+// the presets (old data, API-set values): the choice list stays complete.
+function setSelect(id, v) {
+  const sel = $(id);
+  const val = String(v ?? "");
+  if (![...sel.options].some(o => o.value === val)) {
+    const o = document.createElement("option");
+    o.value = val; o.textContent = val;
+    sel.appendChild(o);
+  }
+  sel.value = val;
+}
+const uniqueScreens = () => [...new Set(presets().devices.map(d => d.screen))];
+function setNoise(box, keys) {
+  box.querySelectorAll("input").forEach(x => { const k = x.dataset.n || x.dataset.noise; x.checked = keys.includes(k); });
+}
+
+/* ---------------- modal focus management ---------------- */
+let _focusBack = null;
+const MODAL_IDS = ["cmodal", "pmodal", "modal", "vmodal", "dmodal"];
+function anyModalOpen() { return MODAL_IDS.some(id => $(id).classList.contains("on")); }
+function rememberFocus() {
+  const a = document.activeElement;
+  if (a && a !== document.body && !a.closest(".modal")) _focusBack = a;
+}
+function restoreFocus() {
+  const a = _focusBack; _focusBack = null;
+  if (a && document.contains(a) && typeof a.focus === "function") try { a.focus({ preventScroll: true }); } catch { a.focus(); }
+}
+function focusModal(id, sel) {
+  const m = $(id);
+  setTimeout(() => {
+    if (!m.classList.contains("on")) return;
+    const t = (sel && $(sel)) || m.querySelector('[autofocus]') || m.querySelector('input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])');
+    if (t) try { t.focus({ preventScroll: false }); } catch { t.focus(); }
+  }, 80);
+}
+// Virtual list window: only rows near the viewport are in the DOM, so a
+// 500+ profile library renders in constant time. 68px is .row height.
+const ROW_H = 68, OVERSCAN = 6;
+S.virtualFrom = 0;
+S.sort = { key: "name", dir: 1 };
+const liveOf = (id) => S.live.find(l => l.id === id);
+const isLive = (id) => !!liveOf(id);
+const isLaunching = (id) => S.launching.includes(id);
+const byId = (id) => S.profiles.find(p => p.id === id);
+const cc = (c) => { const v = String(c || "").trim().toUpperCase(); return /^[A-Z]{2}$/.test(v) ? v.toLowerCase() : ""; };
+const flag = (c, cls) => { const k = cc(c); return k ? `<img class="flag${cls ? " " + cls : ""}" src="flags/${k}.svg" alt="${k.toUpperCase()}" title="${k.toUpperCase()}">` : ""; };
+const proxyCountry = (p) => { const x = p.proxy_id && S.proxies.find(y => y.id === p.proxy_id); return x && x.check ? x.check.country : ""; };
+const proxyLabel = (p) => {
+  if (p.proxy_id) { const x = S.proxies.find(y => y.id === p.proxy_id); return x ? (x.label || `${x.host}:${x.port}`) : "missing proxy"; }
+  return p.proxy ? p.proxy.url.replace(/:[^:@]+@/, ":***@") : "Direct";
+};
+
+function toast(msg, bad) {
+  const t = $("toast");
+  t.textContent = msg; t.className = "toast on" + (bad ? " err" : "");
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = "toast", 2600);
+}
+const spin = `<span class="spin"></span>`;
+
+// Cheap fingerprint of the on-disk profile/proxy set, used by the poll to notice
+// profiles created behind our back (HTTP API) without re-rendering every tick.
+
+async function load() {
+  const b = await invoke("bootstrap");
+  Object.assign(S, {
+    profiles: b.profiles || [], live: b.live || [], launching: b.launching || [],
+    broken: b.broken || [],
+    proxies: b.proxies || [], settings: b.settings || {}, audit: (b.audit && b.audit.events) || [],
+    engine: b.engine || {}, root: b.root || "", presets: b.presets || S.presets || null, version: b.version || S.version || "",
+  });
+  S.loaded = true;
+  S._sig = null; // the next light poll records the current backend signature
+  try { S.templates = (await invoke("templates_list")).templates || []; } catch (e) { S.templates = S.templates || []; }
+  // The API may have been started at boot: trust the backend over local state.
+  if (b.settings && "api_present" in b.settings) S.apiStarted = b.settings.api_present ? b.settings.api_port : false;
+  if (S.selected && !byId(S.selected)) S.selected = null;
+  const locked = !!(S.settings && S.settings.vault_locked);
+  const wasLocked = $("vmodal").classList.contains("on");
+  $("vmodal").classList.toggle("on", locked); $("vmodal").dataset.locked = locked ? "1" : ""; document.body.classList.toggle("locked", locked);
+  if (locked && !wasLocked) focusModal("vmodal", "v-pw");
+  renderAll();
+}
+
+/* Theme: Auto follows the OS, Light/Dark are explicit; remembered per browser. */
+const THEMES = ["auto", "light", "dark"];
+const THEME_LABEL = { auto: "Auto (system)", light: "Light", dark: "Dark" };
+function applyTheme(t) {
+  if (!THEMES.includes(t)) t = "auto";
+  localStorage.setItem("ad_theme", t);
+  const sys = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  document.documentElement.dataset.theme = t === "auto" ? sys : t;
+  const lab = document.getElementById("theme-label");
+  if (lab) lab.textContent = THEME_LABEL[t];
+  document.querySelectorAll("#theme-menu [data-theme]").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+}
+/* Language dropdown mirrors the theme one; the choice itself lives in i18n.js. */
+const LANG_LABEL = { en: "English", ru: "Русский" };
+function syncLangPicker(code) {
+  const lab = document.getElementById("lang-label");
+  if (lab) lab.textContent = LANG_LABEL[code] || LANG_LABEL.en;
+  document.querySelectorAll("#lang-menu [data-lang]").forEach(b => b.classList.toggle("on", b.dataset.lang === code));
+}
+(function () {
+  const btn = document.getElementById("lang-btn"), menu = document.getElementById("lang-menu");
+  if (!btn || !menu) return;
+  syncLangPicker(window.I18N ? window.I18N.getLang() : (localStorage.getItem("ad_lang") || "en"));
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    const open = menu.hidden;
+    menu.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+  };
+  menu.onclick = (e) => {
+    const b = e.target.closest("[data-lang]");
+    if (!b) return;
+    window.I18N.choose(b.dataset.lang);
+    syncLangPicker(window.I18N.getLang());
+    menu.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+    btn.focus();
+  };
+  document.addEventListener("mousedown", (e) => {
+    if (menu.hidden || e.target.closest("#lang-dd")) return;
+    menu.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+  });
+})();
+const themeBtn = document.getElementById("theme-btn"), themeMenu = document.getElementById("theme-menu");
+themeBtn.onclick = (e) => {
+  e.stopPropagation();
+  const open = themeMenu.hidden;
+  themeMenu.hidden = !open;
+  themeBtn.setAttribute("aria-expanded", String(open));
+};
+themeMenu.onclick = (e) => {
+  const b = e.target.closest("[data-theme]");
+  if (!b) return;
+  applyTheme(b.dataset.theme);
+  themeMenu.hidden = true;
+  themeBtn.setAttribute("aria-expanded", "false");
+  themeBtn.focus();
+};
+document.addEventListener("mousedown", (e) => {
+  if (themeMenu.hidden || e.target.closest("#theme-dd")) return;
+  themeMenu.hidden = true;
+  themeBtn.setAttribute("aria-expanded", "false");
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  if ((localStorage.getItem("ad_theme") || "auto") === "auto") applyTheme("auto");
+});
+applyTheme(localStorage.getItem("ad_theme") || "auto");
+
+function grad(id) {
+  let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `linear-gradient(135deg,hsl(${h % 360} 68% 54%),hsl(${(h * 7) % 360} 70% 46%))`;
+}
+function when(ts) {
+  const n = Number(ts); if (!n) return String(ts ?? "—");
+  return new Date(n * 1000).toLocaleString(undefined, { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+function uptime(ts) {
+  let s = Math.max(0, Math.floor(Date.now() / 1000 - Number(ts)));
+  if (!Number(ts)) return "?";
+  const d = Math.floor(s / 86400); s %= 86400;
+  const h = Math.floor(s / 3600); s %= 3600;
+  const m = Math.floor(s / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m ${String(s % 60).padStart(2, "0")}s`;
+}
+const liveTip = (live) =>
+  `Running on :${live.port} · up ${uptime(live.started_at)} · since ${when(live.started_at)}${live.ready_ms ? ` · ready in ${live.ready_ms} ms` : ""}`;
+
+/* ---------------- profiles list ---------------- */
+function renderAll() { renderSidebar(); renderStats(); renderProfiles(); renderProxies(); renderActivity(); renderSettings(); renderDrawer(); renderAppUpdate(); }
+
+/* ---------------- app updates (GitHub Releases) ---------------- */
+// One state object drives the banner above every page and the Updates card in
+// Settings. The backend is the only source of truth: it reports which version
+// the running exe is, what GitHub published, and whether it was installed.
+function renderAppUpdate() {
+  const a = S.appUpdate, ver = S.version || "";
+  // Once an install starts the banner stays through downloading, installing
+  // and the final "installed" moment so progress is visible where the user
+  // clicked. An install failure keeps the offer alive (the button is the
+  // retry); a failed *check* has nothing to offer.
+  const transfer = a.state === "downloading" || a.state === "installing";
+  const installable = !!a.latest && (a.state === "available" || transfer || a.state === "installed" || (a.state === "error" && a.applyError));
+  const banner = $("up-banner");
+  if (banner) {
+    banner.hidden = !(installable && (!a.dismissed || transfer || a.state === "installed"));
+    const text = installable ? `<b>Update available</b> — v${esc(a.latest.version)}` : "";
+    if (banner._t !== text) { banner._t = text; $("up-text").innerHTML = text; }
+  }
+  if (!$("up-sec")) return;
+  const busy = a.state === "checking" || a.state === "downloading" || a.state === "installing";
+  $("up-current").textContent = `v${a.current || ver || "?"}`;
+  const badge = $("up-sec-state");
+  badge.textContent = a.state === "checking" ? "Checking…" : a.state === "downloading" ? "Downloading…" : a.state === "installing" ? "Installing…"
+    : a.state === "installed" ? "Installed" : a.state === "uptodate" ? "Up to date"
+    : installable ? `v${a.latest.version} available`
+    : a.state === "error" ? "Check failed" : "not checked";
+  $("up-check").disabled = busy;
+  $("up-check").innerHTML = a.state === "checking" ? `${spin}Checking…` : "Check now";
+  $("up-install").disabled = busy;
+  $("up-install").innerHTML = a.state === "downloading" ? `${spin}Updating…` : a.state === "installing" ? `${spin}Installing…` : "Update";
+  $("up-install2").hidden = !installable;
+  $("up-install2").disabled = busy;
+  if (installable) $("up-ver").textContent = `v${a.latest.version}`;
+  const prog = $("up-progress");
+  prog.hidden = !(a.state === "downloading" || a.state === "installing" || a.state === "installed");
+  prog.classList.toggle("done", a.state === "installed");
+  $("up-progress-bar").style.width = a.state === "installing" ? "85%" : a.state === "installed" ? "100%" : a.state === "downloading" ? "15%" : "0";
+  const notes = busy ? "" : a.notes || (installable && a.latest.notes) || "";
+  const msg = a.state === "error" ? `${a.applyError ? "Update failed" : "Check failed"}: ${a.error}`
+    : a.state === "installed" ? `v${a.installed} is installed. The new version starts in a moment…`
+    : a.state === "downloading" ? "Downloading and verifying the update…"
+    : a.state === "installing" ? "Installing and restarting…"
+    : installable ? `What's new in v${a.latest.version}${a.latest.published_at ? " · " + String(a.latest.published_at).slice(0, 10) : ""}:`
+    : a.state === "uptodate" ? `v${a.current || ver} is the latest version on GitHub.`
+    : a.state === "checking" ? "Asking GitHub for the latest release…"
+    : "";
+  const note = $("up-note");
+  note.textContent = notes ? `${msg}\n${notes}` : msg;
+  note.hidden = !(msg || notes);
+}
+
+async function checkAppUpdate(manual) {
+  const a = S.appUpdate;
+  if (a.state === "checking" || a.state === "downloading" || a.state === "installing") return;
+  a.state = "checking"; a.error = ""; a.applyError = false; renderAppUpdate();
+  try {
+    const r = await invoke("app_update_check");
+    a.current = r.current || S.version || "";
+    a.checked = true;
+    if (r.available && r.latest && r.latest.version) { a.latest = r.latest; a.state = "available"; }
+    else {
+      a.latest = null; a.state = "uptodate";
+      if (manual) a.dismissed = false;
+    }
+    if (manual) toast(r.available ? `Version ${r.latest.version} is available` : `You are on the latest version (${a.current})`);
+  } catch (e) {
+    a.state = "error"; a.error = String(e);
+    if (manual) toast(String(e), true);
+  }
+  renderAppUpdate();
+}
+
+async function installAppUpdate() {
+  const a = S.appUpdate;
+  if (!a.latest || a.state === "downloading" || a.state === "installing") return;
+  if (S.live.length || S.launching.length) {
+    // Installing restarts the app; running browsers are closed and sealed, as
+    // on a normal exit. Say so before doing it.
+    const ok = await dlg({ title: `Update to v${a.latest.version}?`, text: `${S.live.length} running browser(s) will be closed to finish the update. Profiles and settings are kept.`, ok: "Update and restart" });
+    if (!ok) return;
+  }
+  a.state = "downloading"; a.error = ""; renderAppUpdate();
+  try {
+    // Give the progress paint a frame before the blocking download starts.
+    await new Promise(r => setTimeout(r, 60));
+    a.state = "installing"; renderAppUpdate();
+    const r = await invoke("app_update_apply");
+    if (r && r.installed) {
+      a.state = "installed"; a.installed = r.installed;
+      renderAppUpdate();
+      toast(`Version ${r.installed} installed — restarting…`);
+    } else {
+      // GitHub was ahead of the running exe when checked, but there is nothing
+      // newer now (or the feed changed): re-check instead of claiming success.
+      a.state = "uptodate"; a.latest = null; renderAppUpdate();
+      toast("You are already on the latest version");
+    }
+  } catch (e) {
+    a.state = "error"; a.applyError = true; a.error = String(e); renderAppUpdate();
+    toast(String(e), true);
+  }
+}
+
+function statCard(k, icon, v, unit, pct, cls) {
+  return `<div class="stat ${cls || ""}"><div class="k">${icon}${esc(k)}</div><div class="v">${v}${unit ? `<small>${unit}</small>` : ""}</div><div class="bar"><i style="width:${Math.max(0, Math.min(100, pct || 0))}%"></i></div></div>`;
+}
+const IC = {
+  grid: '<i class="ic ic-cards"></i>',
+  globe: '<i class="ic ic-globe"></i>',
+  play: '<i class="ic ic-play"></i>',
+  pulse: '<i class="ic ic-pulse"></i>',
+  tag: '<i class="ic ic-tag"></i>',
+  shield: '<i class="ic ic-shield"></i>',
+  check: '<i class="ic ic-check"></i>',
+  lock: '<i class="ic ic-lock"></i>',
+  search: '<i class="ic ic-search"></i>',
+};
+function renderStats() {
+  const box = $("p-stats");
+  if (box) {
+    const total = S.profiles.length;
+    const live = S.profiles.filter(p => isLive(p.id)).length;
+    const groups = new Set(S.profiles.map(p => p.group).filter(Boolean)).size;
+    const withProxy = S.profiles.filter(p => p.proxy_id || p.proxy).length;
+    box.innerHTML =
+      statCard("Profiles", IC.grid, total, "", 100, "") +
+      statCard("Running now", IC.play, live, "", total ? live / total * 100 : 0, "ok") +
+      statCard("Groups", IC.tag, groups, "", total ? groups / Math.max(1, total) * 100 : 0, "") +
+      statCard("Proxied", IC.globe, withProxy, `<small>/ ${total}</small>`, total ? withProxy / total * 100 : 0, withProxy ? "warn" : "");
+  }
+  const pbox = $("px-stats");
+  if (pbox) {
+    const all = S.proxies.length;
+    const ok = S.proxies.filter(x => (x.check || {}).status === "ok").length;
+    const fail = S.proxies.filter(x => { const st = (x.check || {}).status; return st && st !== "ok" && st !== "unknown"; }).length;
+    const unchecked = all - ok - fail;
+    pbox.innerHTML =
+      statCard("Total proxies", IC.globe, all, "", 100, "") +
+      statCard("Healthy", IC.shield, ok, "", all ? ok / all * 100 : 0, "ok") +
+      statCard("Failing", IC.pulse, fail, "", all ? fail / all * 100 : 0, fail ? "warn" : "") +
+      statCard("Unchecked", IC.search, unchecked, "", all ? unchecked / all * 100 : 0, "");
+  }
+}
+function renderSidebar() {
+  $("n-profiles").textContent = String(S.profiles.length);
+  $("n-proxies").textContent = String(S.proxies.length);
+  document.querySelectorAll(".nav[data-page]").forEach(n => n.classList.toggle("on", n.dataset.page === S.page));
+  const switchPage = S._revealed !== S.page;
+  document.querySelectorAll(".page").forEach(p => {
+    const on = p.id === "page-" + S.page;
+    p.hidden = !on;
+    // Re-trigger the entry animation on page switches only (no motion when reduced-motion).
+    if (on && switchPage) { p.classList.remove("reveal"); void p.offsetWidth; p.classList.add("reveal"); }
+  });
+  S._revealed = S.page;
+  const ok = !!S.engine.found;
+  // Full build number: update moves the 4th component, slicing to 3 hid it.
+  $("engine").textContent = ok ? `${S.engine.name || "Chrome"} ${S.engine.version}` : "No browser found";
+  $("engine-box").querySelector(".dot").className = "dot" + (ok ? "" : " off");
+  $("engine-box").title = ok ? `${S.engine.name || "Chrome"} ${S.engine.version}\n${S.engine.path}` : "Install Chrome/Edge or set ANTIDETECT_CHROME";
+  renderEngineBtn();
+}
+
+// The button reflects reality: a current engine says so (also after a restart),
+// only a known-available update offers Update. Downloading shows the spinner.
+// The first check runs on boot; until it answers the button stays clickable.
+function renderEngineBtn() {
+  const btn = $("engine-update"), ok = !!S.engine.found;
+  if (!btn) return;
+  if (S.engineUpdating) {
+    btn.disabled = true; btn.dataset.state = "updating";
+    btn.innerHTML = spin + '<span class="lbl">Updating…</span>'; btn.title = "Updating…";
+  } else if (!ok) {
+    btn.disabled = true; btn.dataset.state = "none";
+    btn.innerHTML = '<span class="lbl">Update</span>'; btn.title = "No browser found";
+  } else if (S.engineHasUpdate === false) {
+    btn.disabled = true; btn.dataset.state = "current";
+    btn.innerHTML = '<i class="ic ic-check"></i><span class="lbl">Up to date</span>'; btn.title = "Engine is up to date";
+  } else {
+    btn.disabled = false; btn.dataset.state = "update";
+    btn.innerHTML = '<i class="ic ic-refresh"></i><span class="lbl">Update</span>'; btn.title = "Check for a newer Chrome for Testing build";
+  }
+}
+
+function chips() {
+  const groups = [...new Set(S.profiles.map(p => p.group).filter(Boolean))];
+  const items = [["all", "All"], ["live", "Live"], ["ready", "Ready"], ["notes", "Notes"], ...groups.map(g => [g, g])];
+  return items.map(([k, label]) => `<button class="chip${S.filter === k ? " on" : ""}" data-f="${esc(k)}">${esc(label)}</button>`).join("");
+}
+
+function sortProfiles(list) {
+  const { key, dir } = S.sort || { key: "name", dir: 1 };
+  const val = (p) => key === "name" ? (p.name || "").toLowerCase()
+    : key === "group" ? (p.group || "").toLowerCase()
+    : key === "proxy" ? proxyLabel(p).toLowerCase()
+    : key === "status" ? (isLive(p.id) ? 0 : isLaunching(p.id) ? 1 : 2)
+    : key === "updated" ? String(p.updated_at || "") : "";
+  return list.slice().sort((a, b) => {
+    const x = val(a), y = val(b);
+    const c = x < y ? -1 : x > y ? 1 : 0;
+    return c * dir || (a.name || "").localeCompare(b.name || "");
+  });
+}
+
+function visible() {
+  const q = S.q.trim().toLowerCase();
+  const match = (p) => !q || [p.name, p.id, p.group, (p.tags || []).join(" "), proxyLabel(p), p.note || ""].join(" ").toLowerCase().includes(q);
+  if (S.filter === "notes") return S.profiles.filter(p => (p.note || "").trim() && match(p));
+  return sortProfiles(S.profiles.filter(p => {
+    if (S.filter === "live" && !isLive(p.id)) return false;
+    if (S.filter === "ready" && (isLive(p.id) || isLaunching(p.id))) return false;
+    if (S.filter !== "all" && S.filter !== "live" && S.filter !== "ready" && p.group !== S.filter) return false;
+    return match(p);
+  }));
+}
+
+function rowHtml(p) {
+  const live = isLive(p.id), launching = isLaunching(p.id);
+  const st = live ? "live" : launching ? "launching" : "ready";
+  const label = live ? "Live" : launching ? "Starting" : "Ready";
+  const tip = live ? ` title="${esc(liveTip(live))}"` : "";
+  return `<div class="tr row${p.id === S.selected ? " on" : ""}" data-id="${esc(p.id)}">
+    <span><input type="checkbox" data-sel="${esc(p.id)}" aria-label="Select ${esc(p.name || p.id)}" ${S.sel.has(p.id) ? "checked" : ""}></span>
+    <div class="who"><div class="ava" style="background:${grad(p.id)}">${esc((p.name || p.id)[0].toUpperCase())}</div>
+      <div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="sub">${p.note ? `<span class="note-t" title="${esc(p.note)}">${esc(p.note)}</span> · ` : ""}${esc(p.id)}</div></div></div>
+    <span class="cell">${p.group ? `<span class="tag a">${esc(p.group)}</span>` : "<span style='color:#c3cbd8'>—</span>"}</span>
+    <span class="tags">${(p.tags || []).slice(0, 2).map(t => `<span class="tag">${esc(t)}</span>`).join("") || "<span class='cell' style='color:#c3cbd8'>—</span>"}</span>
+    <span class="cell mono prox" title="${esc(proxyLabel(p))}">${flag(proxyCountry(p))}<span class="pl">${esc(proxyLabel(p))}</span></span>
+    <span><span class="pill ${st}"${tip}><span class="dot"></span>${label}</span></span>
+    <span class="actions">
+      ${live
+        ? `<button class="icon stop" data-act="stop" title="Stop this browser"><i class="ic ic-stop"></i></button>`
+        : `<button class="icon play" data-act="launch" title="Launch" ${launching ? "disabled" : ""}><i class="ic ic-play"></i></button>`}
+      <button class="icon quiet" data-act="fp" title="Fingerprint for this profile"><i class="ic ic-fingerprint"></i></button>
+      <button class="icon danger" data-act="del" title="Delete"><i class="ic ic-trash"></i></button>
+    </span></div>`;
+}
+
+function wireRows(rows) {
+  rows.querySelectorAll(".row").forEach(el => {
+    const id = el.dataset.id;
+    el.onclick = (e) => {
+      if (e.target.closest("[data-sel]")) return;
+      if (e.target.closest("[data-act]")) return;
+      openDrawer(id);
+    };
+    el.oncontextmenu = (e) => { e.preventDefault(); openMenu(e.clientX, e.clientY, id); };
+    el.draggable = true;
+    el.ondragstart = (e) => { e.dataTransfer.setData("text/profile-id", id); e.dataTransfer.effectAllowed = "move"; };
+    el.ondragover = (e) => { if (e.dataTransfer.types.includes("text/profile-id")) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } };
+    el.querySelectorAll("[data-sel]").forEach(cb => cb.onclick = (e) => {
+      e.stopPropagation();
+      if (cb.checked) S.sel.add(id); else S.sel.delete(id);
+      syncBulk();
+    });
+    el.querySelectorAll("[data-act]").forEach(b => b.onclick = (e) => {
+      e.stopPropagation();
+      if (b.dataset.act === "launch") doLaunch(id);
+      if (b.dataset.act === "stop") doStop(id);
+      if (b.dataset.act === "fp") { openDrawer(id); setTab("fingerprint"); doFingerprint(); }
+      if (b.dataset.act === "del") askDelete([id]);
+    });
+  });
+}
+
+// Pure slice math, kept outside the DOM so it can be tested (and reasoned
+// about) on its own: which row indices need to exist for this scroll position.
+function windowRange(total, scrollTop, viewH) {
+  const span = Math.ceil(viewH / ROW_H) + OVERSCAN * 2 + 1;
+  const first = Math.max(0, Math.min(Math.floor(scrollTop / ROW_H) - OVERSCAN, Math.max(0, total - span)));
+  return [first, Math.min(total, first + span)];
+}
+
+function paintWindow(force) {
+  const shown = visible();
+  const rows = $("rows");
+  const view = rows.clientHeight || 620;
+  const [first, last] = windowRange(shown.length, rows.scrollTop, view);
+  if (!force && first === S.virtualFrom && rows.querySelector(".row")) return;
+  S.virtualFrom = first;
+  const slice = shown.slice(first, last).map((p, i) =>
+    rowHtml(p).replace('class="tr row', `style="top:${(first + i) * ROW_H}px" class="tr row`)).join("");
+  rows.innerHTML = rows._brokenBar + `<div id="vspace" style="position:relative;height:${shown.length * ROW_H}px">${slice}</div>`;
+  wireRows(rows);
+}
+
+function renderProfiles() {
+  const shown = visible();
+  const broken = S.broken || [];
+  // A corrupt profile.json is invisible in `profiles`; without this row the
+  // operator just sees the profile disappear and calls it data loss.
+  const brokenBar = broken.length ? `<div class="broken-bar">⚠ ${broken.length} damaged profile${broken.length > 1 ? "s" : ""}: ${broken.map(b => `<span title="${esc(b.error)}"><b>${esc(b.id)}</b></span>`).join(", ")} — the folder is intact, only its profile.json is unreadable. Fix or remove it under <code>profiles/</code>.</div>` : "";
+  $("count").textContent = shown.length === S.profiles.length ? String(S.profiles.length) : `${shown.length} / ${S.profiles.length}`;
+  $("chips").innerHTML = chips();
+  $("chips").onclick = (e) => { const b = e.target.closest("[data-f]"); if (!b) return; S.filter = b.dataset.f; renderProfiles(); };
+  $("chips").querySelectorAll("[data-f]").forEach(c => {
+    c.ondragover = (e) => { e.preventDefault(); c.classList.add("drop"); };
+    c.ondragleave = () => c.classList.remove("drop");
+    c.ondrop = async (e) => {
+      e.preventDefault(); c.classList.remove("drop");
+      const id = e.dataTransfer.getData("text/profile-id");
+      const g = c.dataset.f;
+      if (!id || !g || g === "all" || g === "live" || g === "ready") return;
+      const p = byId(id); if (!p || p.group === g) return;
+      try { await invoke("set_field", { id, field: "group", value: g }); toast(`Moved to ${g}`); await load(); }
+      catch (err) { toast(String(err), true); }
+    };
+  });
+  document.querySelectorAll(".thead .sh").forEach(h => {
+    h.onclick = () => {
+      const k = h.dataset.sort;
+      S.sort = S.sort.key === k ? { key: k, dir: -S.sort.dir } : { key: k, dir: 1 };
+      renderProfiles();
+    };
+    const on = S.sort.key === h.dataset.sort;
+    h.title = "Click to sort";
+    h.innerHTML = h.textContent.replace(/[ ▲▼]+$/, "") + (on ? (S.sort.dir === 1 ? " ▲" : " ▼") : "");
+  });
+  const rows = $("rows");
+  rows._brokenBar = brokenBar;
+  rows.onscroll = () => paintWindow(false);
+  if (!S.loaded) {
+    rows.innerHTML = Array.from({ length: 8 }, () =>
+      `<div class="skeleton"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>`).join("");
+    return;
+  }
+  if (!shown.length) {
+    rows.innerHTML = `${brokenBar}<div class="empty"><div class="big"><i class="ic ic-cards"></i></div>
+      <div><b>${S.profiles.length ? "Nothing matches" : "No profiles yet"}</b>
+      <div style="font-size:12.5px;margin-top:2px">${S.profiles.length ? "Try another search or filter." : "Create your first isolated browser profile."}</div></div></div>`;
+    syncBulk(); return;
+  }
+  rows.scrollTop = 0;
+  paintWindow(true);
+  syncBulk();
+}
+
+function syncBulk() {
+  const n = S.sel.size;
+  $("bulk").classList.toggle("on", n > 0);
+  $("bulk-n").textContent = `${n} selected`;
+  const all = visible().length && visible().every(p => S.sel.has(p.id));
+  $("sel-all").checked = !!all;
+}
+
+/* ---------------- drawer ---------------- */
+function openDrawer(id) {
+  if (!byId(id)) return;
+  S.selected = id; renderProfiles(); renderDrawerHeader();
+  $("scrim").classList.add("on"); $("drawer").classList.add("on");
+  setTab(S.tab);
+}
+function closeDrawer() {
+  S.selected = null; $("drawer").classList.remove("on"); $("scrim").classList.remove("on"); renderProfiles();
+}
+function setTab(t) {
+  S.tab = t;
+  document.querySelectorAll(".tab").forEach(el => el.classList.toggle("on", el.dataset.tab === t));
+  for (const k of ["overview", "fingerprint", "privacy", "data"]) $("tab-" + k).hidden = k !== t;
+  // Keep an error visible wherever it was produced; only fold the box on an empty tab.
+  $("status").hidden = !$("status").innerHTML.trim();
+  // The Fingerprint tab already carries its own primary Read button.
+  renderTab();
+}
+// Header + launch button only: the poll must never regenerate a tab body.
+function renderDrawerHeader() {
+  const p = byId(S.selected);
+  if (!p) { if (S.selected) closeDrawer(); return; }
+  const live = isLive(p.id);
+  $("d-ava").style.background = grad(p.id);
+  $("d-ava").textContent = (p.name || p.id)[0].toUpperCase();
+  $("d-name").textContent = p.name;
+  $("d-launch").innerHTML = live
+    ? `<i class="ic ic-stop"></i>Stop`
+    : `<i class="ic ic-play"></i>Launch`;
+  $("d-launch").onclick = () => live ? doStop(p.id) : doLaunch(p.id);
+  $("d-id").innerHTML = `${esc(p.id + (live ? ` · live on :${live.port} · ready ${live.ready_ms || "?"} ms` : ""))} <button type="button" class="linkbtn" id="d-edit-dolphin" title="Open the Dolphin-compatible profile editor">Edit settings</button>`;
+  const deBtn = $("d-edit-dolphin"); if (deBtn) deBtn.onclick = () => deOpen(p.id);
+}
+function renderDrawer() {
+  const p = byId(S.selected);
+  if (!p) { if (S.selected) closeDrawer(); return; }
+  renderDrawerHeader();
+  renderTab();
+}
+function renderTab() {
+  const p = byId(S.selected); if (!p) return;
+  if (S.tab === "overview") {
+    // A profile may carry a saved proxy (proxy_id) or a raw URL (proxy). The
+    // list must show whichever it actually uses, or it lies about "Direct" and
+    // the save then writes a second, conflicting proxy.
+    const inline = p.proxy && p.proxy.url ? p.proxy.url : "";
+    const missing = p.proxy_id && !S.proxies.find(x => x.id === p.proxy_id);
+    const proxyOpts = [
+      missing ? `<option value="__missing" selected disabled>missing proxy</option>` : "",
+      `<option value="" ${!p.proxy_id && !inline ? "selected" : ""}>Direct connection</option>`,
+    ]
+      .concat(S.proxies.map(x => `<option value="${esc(x.id)}" ${p.proxy_id === x.id ? "selected" : ""}>${esc(x.label || x.host + ":" + x.port)}</option>`))
+      .concat(inline ? [`<option value="__inline" selected>${esc(inline.replace(/:[^:@]+@/, ":***@"))} (inline)</option>`] : []).join("");
+    const noise = p.noise || { canvas: true, audio: true, webgl: true, fonts: true };
+    $("tab-overview").innerHTML = `
+      <div class="cards">
+        <div class="metric"><div class="k">Status</div><div class="v">${isLive(p.id) ? "Running" : isLaunching(p.id) ? "Starting" : "Idle"}</div></div>
+        <div class="metric"><div class="k">Timezone</div><div class="v">${esc(p.timezone.split("/").pop().replace(/_/g, " "))}</div></div>
+        <div class="metric"><div class="k">Screen</div><div class="v">${p.screen.width}×${p.screen.height}${p.screen.pixel_ratio === 1 ? "" : " @" + p.screen.pixel_ratio + "x"}</div></div>
+        <div class="metric"><div class="k">CPU / RAM</div><div class="v">${p.hardware_concurrency} threads · ${p.device_memory} GB</div></div>
+      </div>
+      <details class="sec" open><summary>Launch</summary><div class="body">
+        <div class="field"><label>Proxy</label>
+          <div class="inline"><select id="o-proxy" class="inp" style="flex:1">${proxyOpts}</select>
+            <button class="btn sm" id="o-proxy-open">Manage</button></div>
+          <button class="btn sm" id="o-sync-geo" style="justify-content:center" ${(p.proxy_id || inline) ? "" : `disabled title="assign a proxy first"`}>Sync timezone to proxy</button></div>
+        <div class="field"><label>Start URL</label><input id="o-url" class="inp" value="${esc(p.start_url === "about:blank" ? "" : p.start_url)}" placeholder="https://example.com"></div>
+        <div class="field"><label>Extra tabs (one per line)</label><textarea id="o-extra" class="inp" rows="2" placeholder="https://site-a.com&#10;https://site-b.com">${esc((p.extra_urls || []).join("\n"))}</textarea></div>
+      </div></details>
+      <details class="sec"><summary>Identity <span class="badge tag">name · group · tags · note</span></summary><div class="body">
+        <div class="field"><label>Name</label><input id="o-name" class="inp" value="${esc(p.name)}" placeholder="Profile name"></div>
+        <div class="field"><label>Group</label><input id="o-group" class="inp" value="${esc(p.group)}" placeholder="Group"></div>
+        <div class="field"><label>Tags (comma separated)</label><input id="o-tags" class="inp" value="${esc((p.tags || []).join(", "))}" placeholder="facebook, cold"></div>
+        <div class="field"><label>Note</label><textarea id="o-note" class="inp" rows="3" placeholder="Account notes">${esc(p.note)}</textarea></div>
+      </div></details>
+      <details class="sec"><summary>Fingerprint noise <span class="badge tag">${Object.entries(noise).filter(([, v]) => v).length}/5 on</span></summary><div class="body">
+        <div class="sec-head" style="margin-bottom:0">
+          <button type="button" class="btn sm" id="o-noise-random" title="Pick a random noise combination"><i class="ic ic-refresh"></i>Random noise</button>
+        </div>
+        ${[["canvas", "Canvas"], ["audio", "Audio"], ["webgl", "WebGL"], ["fonts", "Font metrics"]].map(([k, label]) =>
+          `<div class="rowline"><span>${label}</span><label class="sw"><input type="checkbox" data-noise="${k}" ${noise[k] ? "checked" : ""}><i></i></label></div>`).join("")}
+      </div></details>
+      <details class="sec"><summary>2FA authenticator (TOTP) <span class="badge tag">${p.totp ? "set" : "none"}</span></summary><div class="body">
+        <small style="color:var(--muted)">${p.totp ? "Secret is set and encrypted on disk." : "No secret set. Paste a base32 secret or an otpauth:// URI."}</small>
+        ${p.totp ? `<div class="inline"><code id="o-totp-code" class="mono" style="font-size:22px;letter-spacing:2px;flex:1">••••••</code>
+          <button class="btn sm" id="o-totp-refresh">Show code</button></div>` : ""}
+        <div class="inline"><input id="o-totp" class="inp" placeholder="leave empty to keep · 'none' to clear" style="flex:1">
+          <button class="btn sm" id="o-totp-save">Set TOTP</button></div>
+      </div></details>
+      <details class="sec"><summary>Advanced <span class="badge tag">tools</span></summary><div class="body">
+        <div class="inline" style="flex-wrap:wrap">
+          <button class="btn sm" id="o-dup" title="Clone fingerprint and settings into a new profile">Duplicate</button>
+          <button class="btn sm" id="o-tpl" title="Save this profile's group, tags, note, URL and proxy as a template">Save as template</button>
+          <button class="btn sm" id="o-copy-json" title="Copy this profile's JSON with proxy credentials masked">Copy JSON</button>
+          <button class="btn sm" id="o-copy-dolphin" title="Copy a Dolphin Anty compatible export (secrets masked)">Copy Dolphin JSON</button>
+          <button class="btn sm" id="o-open-dolphin" title="Open the full Dolphin-compatible profile editor">Open full editor</button>
+        </div>
+        <button class="linkbtn" id="o-show-fp" style="justify-self:start">Show full fingerprint details</button>
+        <dl class="kv" id="o-fp-details" hidden style="margin:0">
+          <dt>User agent</dt><dd class="ua">${esc(p.user_agent)}</dd>
+          <dt>Language</dt><dd>${esc((p.languages || []).join(", "))}</dd>
+          <dt>Platform</dt><dd>${esc(p.platform)} · UA-CH ${esc(p.ua_platform_version)}</dd>
+          <dt>Fonts</dt><dd>${(p.fonts || []).length} declared</dd>
+          <dt>Created</dt><dd>${esc(when(p.created_at))}</dd>
+        </dl>
+      </div></details>
+      <button class="btn primary lg" id="o-save" style="width:100%;justify-content:center">Save changes</button>`;
+    const ovNoise = () => [...document.querySelectorAll("[data-noise]")].map(x => x);
+    const setOvNoise = (keys) => ovNoise().forEach(x => (x.checked = keys.includes(x.dataset.noise)));
+    $("o-noise-random").onclick = () => {
+      // Keep at least one surface on: all-off is a "no noise" choice, not random.
+      let keys = [];
+      while (!keys.length) keys = NOISE_SETS.all.filter(() => Math.random() < 0.5);
+      setOvNoise(keys);
+    };
+    $("o-show-fp").onclick = () => { const d = $("o-fp-details"); d.hidden = !d.hidden; $("o-show-fp").textContent = d.hidden ? "Show full fingerprint details" : "Hide full fingerprint details"; };
+    $("o-copy-json").onclick = () => copyProfileJson();
+    $("o-open-dolphin").onclick = () => deOpen(p.id);
+    $("o-copy-dolphin").onclick = async () => {
+      try {
+        const v = await invoke("export_dolphin", { id: p.id });
+        await navigator.clipboard.writeText(JSON.stringify(v, null, 2));
+        toast("Dolphin JSON copied");
+      } catch (e) { toast(String(e), true); }
+    };
+    $("o-save").onclick = async () => {
+      try {
+        const noiseOn = [...document.querySelectorAll("[data-noise]")].filter(x => x.checked).map(x => x.dataset.noise);
+        const pick = $("o-proxy").value;
+        const pairs = [];
+        // "__inline" means "leave the raw URL alone"; a dangling id ("__missing") must
+        // not be rewritten to Direct. Only a real change is written, plus Direct when
+        // it has to clear an inline proxy.
+        if (pick !== "__inline" && pick !== "__missing" && (pick !== (p.proxy_id || "") || inline)) pairs.push(["proxy_id", pick]);
+        pairs.push(
+          ["name", $("o-name").value],
+          ["start_url", $("o-url").value], ["extra_urls", $("o-extra").value],
+          ["group", $("o-group").value], ["tags", $("o-tags").value], ["note", $("o-note").value],
+          ["noise", noiseOn.length ? noiseOn.join(",") : "none"],
+        );
+        for (const [field, value] of pairs) await invoke("set_field", { id: p.id, field, value });
+        toast("Saved"); await load(); setTab("overview");
+      } catch (e) { toast(String(e), true); }
+    };
+    $("o-tpl").onclick = async () => {
+      const name = await dlg({ title: "Save as template", text: "Reusable defaults for new profiles.", input: true, value: `${p.name} template`, ok: "Save template" });
+      if (!name) return;
+      try {
+        await invoke("template_save", { tpl: {
+          id: "", name, group: $("o-group").value, tags: $("o-tags").value.split(",").map(x => x.trim()).filter(Boolean),
+          note: $("o-note").value, start_url: $("o-url").value, proxy_id: $("o-proxy").value.startsWith("__") ? "" : $("o-proxy").value,
+          fields: { noise: [...document.querySelectorAll("[data-noise]")].filter(x => x.checked).map(x => x.dataset.noise).join(",") || "none" },
+        } });
+        toast("Template saved"); await load();
+      } catch (e) { toast(String(e), true); }
+    };
+    $("o-totp-save").onclick = async () => {
+      const v = $("o-totp").value.trim();
+      if (!v) return toast("Enter a secret or 'none'", true);
+      try { await invoke("set_field", { id: p.id, field: "totp", value: v }); toast("TOTP updated"); await load(); setTab("overview"); }
+      catch (e) { toast(String(e), true); }
+    };
+    const totpBtn = $("o-totp-refresh");
+    if (totpBtn) totpBtn.onclick = async () => {
+      try {
+        const r = await invoke("totp_current", { id: p.id });
+        $("o-totp-code").textContent = r.code;
+        $("o-totp-refresh").textContent = `Refresh (${r.seconds_left}s)`;
+      } catch (e) { toast(String(e), true); }
+    };
+    $("o-proxy-open").onclick = () => { closeDrawer(); go("proxies"); };
+    $("o-sync-geo").onclick = async () => {
+      try {
+        const u = await invoke("sync_geo", { id: p.id });
+        toast(`Timezone ${u.timezone}`); await load(); setTab("overview");
+      } catch (e) { box("err", esc(String(e))); toast(String(e), true); }
+    };
+    $("o-dup").onclick = async () => {
+      try { const c = await invoke("duplicate_profile", { id: p.id, name: p.name + " copy" }); await load(); openDrawer(c.id); toast("Duplicated"); }
+      catch (e) { toast(String(e), true); }
+    };
+  }
+
+  if (S.tab === "fingerprint") {
+    $("tab-fingerprint").innerHTML = `
+      <div class="inline" style="margin-bottom:12px">
+        <button class="btn" id="fp-read" style="flex:1;justify-content:center">Read live fingerprint</button>
+        <button class="btn" id="fp-verify" title="Reload and compare">Verify</button>
+      </div>
+      <div class="cards" id="fp-cards"></div>
+      <details class="sec"><summary>Device overrides <span class="badge tag">advanced</span></summary><div class="body">
+        <div class="inline" style="justify-content:space-between;flex-wrap:wrap">
+          <p class="hint" style="margin:0">Leave a field on “Keep current” to leave it as is.</p>
+          <button type="button" class="btn sm" id="ov-random" title="Pick a random device and timezone preset"><i class="ic ic-refresh"></i>Random device</button>
+        </div>
+        <div class="field row2">
+          <div class="field"><label for="ov-screen-pick">Screen</label>
+            <select id="ov-screen-pick" class="inp" aria-label="Screen override"></select>
+            <input id="ov-screen" class="inp" placeholder="e.g. 1920x1080" hidden></div>
+          <div class="field"><label for="ov-hw-pick">CPU threads</label>
+            <select id="ov-hw-pick" class="inp" aria-label="CPU threads override"></select>
+            <input id="ov-hw" class="inp" type="number" min="1" max="128" hidden></div>
+        </div>
+        <div class="field row2">
+          <div class="field"><label for="ov-mem-pick">Device memory (GB)</label>
+            <select id="ov-mem-pick" class="inp" aria-label="Memory override"></select>
+            <input id="ov-mem" class="inp" type="number" min="1" max="512" hidden></div>
+          <div class="field"><label for="ov-tz-pick">Timezone</label>
+            <select id="ov-tz-pick" class="inp" aria-label="Timezone override"></select>
+            <input id="ov-tz" class="inp" hidden></div>
+        </div>
+        <div class="field"><label for="ov-webgl-pick">WebGL</label>
+          <select id="ov-webgl-pick" class="inp" aria-label="WebGL override"></select>
+          <input id="ov-webgl" class="inp" hidden></div>
+        <div class="inline">
+          <button class="btn primary" id="ov-save" style="flex:1;justify-content:center">Apply overrides</button>
+          <button class="btn" id="ov-reset" title="Drop every pinned device surface">Reset to seed</button>
+        </div>
+      </div></details>
+      <details class="sec"><summary>Performance benchmark <span class="badge tag">10 samples</span></summary><div class="body">
+        <button class="btn" id="fp-perf" style="justify-content:center">Run benchmark</button>
+        <div id="fp-perf-out"></div>
+      </div></details>
+      <div style="font-size:12px;color:var(--muted)">Read from a live headless session — engine flags and JS overrides exactly as on launch.</div>`;
+    $("fp-read").onclick = () => doFingerprint();
+    // Each override field gets a mode select: keep current (default, sends nothing),
+    // "auto" (sends the literal "auto" so the backend re-derives from the seed), or a preset.
+    const OV_FIELDS = [
+      ["screen", "ov-screen"], ["hw", "ov-hw"], ["mem", "ov-mem"], ["tz", "ov-tz"], ["webgl", "ov-webgl"],
+    ];
+    const { tz: ovTzs, devices: ovDevs } = presets();
+    const ovPresets = (k) => {
+      if (k === "screen") return uniqueScreens();
+      if (k === "hw") return [...new Set(ovDevs.map(d => String(d.hw)))];
+      if (k === "mem") return [...new Set(ovDevs.map(d => String(d.mem)))];
+      if (k === "tz") return ovTzs.map(x => x.tz);
+      return [...new Set(ovDevs.map(d => d.webgl))];
+    };
+    for (const [k, inp] of OV_FIELDS) {
+      const sel = $("ov-" + k + "-pick");
+      sel.innerHTML = `<option value="keep">Keep current</option><option value="auto">Auto (from seed)</option>` +
+        ovPresets(k).map(v => `<option value="${esc(v)}">${esc(k === "webgl" ? (ovDevs.find(d => d.webgl === v)?.label || v.split("|")[1] || v) : v)}</option>`).join("") +
+        `<option value="custom">Custom…</option>`;
+      sel.value = "keep";
+      $(inp).hidden = true;
+      sel.onchange = () => {
+        const v = sel.value;
+        if (v === "custom") { $(inp).hidden = false; $(inp).focus(); return; }
+        $(inp).hidden = true;
+        $(inp).value = v === "auto" ? "auto" : (v === "keep" ? "" : v);
+      };
+    }
+    $("ov-random").onclick = () => {
+      const d = randPick(ovDevs), t = randPick(ovTzs).tz;
+      const vals = { screen: d.screen, hw: String(d.hw), mem: String(d.mem), webgl: d.webgl, tz: t };
+      for (const [k] of OV_FIELDS) {
+        const sel = $("ov-" + k + "-pick"), inp = $("ov-" + k), v = vals[k];
+        const known = [...sel.options].some(o => o.value === v);
+        inp.value = v; inp.hidden = known;
+        sel.value = known ? v : "custom";
+      }
+    };
+    $("ov-save").onclick = async () => {
+      const w = (k, v) => invoke("set_field", { id: p.id, field: k === "tz" ? "timezone" : k, value: v });
+      try {
+        const jobs = [];
+        for (const [k, inp] of OV_FIELDS) {
+          const mode = $("ov-" + k + "-pick").value;
+          if (mode === "keep") continue;
+          const v = $(inp).value.trim();
+          if (mode === "auto" || v === "auto") { jobs.push(w(k, "auto")); continue; }
+          if (v) jobs.push(w(k, v));
+        }
+        if (!jobs.length) return toast("Nothing to apply", true);
+        for (const j of jobs) await j;
+        toast("Overrides applied"); await load(); doFingerprint();
+      } catch (e) { toast(String(e), true); }
+    };
+    $("ov-reset").onclick = async () => {
+      try { await invoke("reset_fingerprint", { id: p.id }); toast("Device surfaces back to seed"); await load(); doFingerprint(); }
+      catch (e) { toast(String(e), true); }
+    };
+    $("fp-verify").onclick = doVerify;
+    $("fp-perf").onclick = doPerf;
+  }
+
+  if (S.tab === "privacy") {
+    $("tab-privacy").innerHTML = `
+      <div class="cards" id="pv-tally"></div>
+      <button class="btn primary" style="width:100%;justify-content:center;margin-bottom:12px" id="pv-run">Run privacy check</button>
+      <div class="checks" id="pv-rows"></div>`;
+    $("pv-run").onclick = doPrivacy;
+  }
+
+  if (S.tab === "data") {
+    $("tab-data").innerHTML = `
+      <details class="sec"><summary>Open a URL in this browser <span class="badge tag">${isLive(p.id) ? "running" : "not running"}</span></summary><div class="body">
+        <div class="inline"><input id="op-url" class="inp" placeholder="https://…" style="flex:1">
+          <button class="btn" id="op-go" ${isLive(p.id) ? "" : "disabled"}>Open</button></div>
+      </div></details>
+      <details class="sec"><summary>Cookies <span class="badge tag">${isLive(p.id) ? "running" : "needs a running browser"}</span></summary><div class="body">
+        <p class="hint" style="margin:0">Cookies are the account itself — treat exports as secrets. Import expects Chrome DevTools cookie JSON.</p>
+        <div class="inline">
+          <button class="btn" id="ck-export" ${isLive(p.id) ? "" : "disabled"}>Export to file</button>
+          <button class="btn" id="ck-import" ${isLive(p.id) ? "" : "disabled"}>Import from file</button>
+        </div>
+      </div></details>
+      <details class="sec"><summary>Extensions <span class="badge tag">loaded on next launch</span></summary><div class="body">
+        <p class="hint" style="margin:0">Unpacked extensions live inside this profile folder, so they move and delete with it.</p>
+        <div class="inline" style="flex-wrap:wrap">
+          <button class="btn" id="ext-add">Add from folder…</button>
+          <button class="btn" id="ext-add-group" title="Install an unpacked extension into every profile in this group">Apply to group…</button>
+          <button class="btn" id="ext-del-group" title="Remove an extension from every profile in this group">Remove from group…</button>
+        </div>
+        <div id="ext-rows" style="font-size:12.5px;color:var(--muted)">Loading…</div>
+      </div></details>
+      <details class="sec"><summary>Launch log</summary><div class="body">
+        <p class="hint" style="margin:0">Engine, command (proxy credentials elided), spawn pid, CDP timing and failures.</p>
+        <button class="btn" id="lg-show">Show last 60 lines</button>
+        <pre id="lg-text" style="display:none;white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--glass-soft);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:240px;overflow:auto;margin:0"></pre>
+      </div></details>
+      <details class="sec danger"><summary>Danger zone</summary><div class="body">
+        <p class="hint" style="margin:0">Deleting removes the profile, its cookies and its browser data.</p>
+        <button class="btn danger" id="dz-del">Delete this profile</button>
+      </div></details>`;
+    $("ck-export").onclick = async () => {
+      try {
+        const path = await invoke("save_file_dialog", { title: "Export cookies", name: `cookies-${p.id}.json` });
+        if (!path) return;
+        await invoke("cookies_export", { id: p.id, path });
+        toast("Saved " + path);
+      } catch (e) { toast(String(e), true); }
+    };
+    $("ck-import").onclick = async () => {
+      try {
+        const path = await invoke("pick_file", { title: "Import cookies", filter: "Cookie JSON" });
+        if (!path) return;
+        const n = await invoke("cookies_import", { id: p.id, path });
+        toast(`Imported ${n} cookies`);
+      } catch (e) { toast(String(e), true); }
+    };
+    $("lg-show").onclick = async () => {
+      const box = $("lg-text");
+      try {
+        box.textContent = await invoke("launch_log", { id: p.id, lines: 60 });
+        box.style.display = "block";
+      } catch (e) { box.textContent = String(e); box.style.display = "block"; }
+    };
+    $("op-go").onclick = async () => {
+      const url = $("op-url").value.trim(); if (!url) return toast("Enter a URL", true);
+      try { await invoke("open_url", { id: p.id, url }); toast("Opened"); } catch (e) { toast(String(e), true); }
+    };
+    // Extensions: install from an absolute path (no dialog plugin is wired in,
+    // same as cookies above), list what is there, remove one by slug or name.
+    let lastExtRows = [];
+    const drawExt = (rows) => {
+      lastExtRows = rows;
+      const box = $("ext-rows");
+      if (!rows.length) { box.innerHTML = "No extensions installed."; return; }
+      box.innerHTML = rows.map((x) => `<div class="inline" style="margin-bottom:6px">
+        <span style="flex:1;color:var(--ink)">${esc(x.name)} <span style="color:var(--muted)">${esc(x.version)}</span></span>
+        <button class="btn" data-ext="${esc(x.slug)}">Remove</button></div>`).join("");
+      box.querySelectorAll("[data-ext]").forEach((b) => {
+        b.onclick = async () => {
+          try { await invoke("extension_remove", { id: p.id, name: b.dataset.ext }); toast("Removed"); refreshExt(); }
+          catch (e) { toast(String(e), true); }
+        };
+      });
+    };
+    const refreshExt = async () => {
+      try { drawExt(await invoke("extensions_list", { id: p.id })); }
+      catch (e) { $("ext-rows").textContent = String(e); }
+    };
+    $("ext-add").onclick = async () => {
+      try {
+        const path = await invoke("pick_folder", { title: "Choose an unpacked extension folder" });
+        if (!path) return;
+        const x = await invoke("extension_add", { id: p.id, path });
+        toast(`Added ${x.name}`); refreshExt();
+      } catch (e) { toast(String(e), true); }
+    };
+    $("ext-add-group").onclick = async () => {
+      if (!p.group) return toast("This profile has no group — set one first", true);
+      try {
+        const path = await invoke("pick_folder", { title: `Choose an extension for group ${p.group}` });
+        if (!path) return;
+        const r = await invoke("extension_add_group", { group: p.group, path });
+        const ok = r.filter(x => x.ok).length;
+        toast(`Applied to ${ok}/${r.length} profiles in ${p.group}`, ok < r.length);
+        refreshExt();
+      } catch (e) { toast(String(e), true); }
+    };
+    $("ext-del-group").onclick = async () => {
+      if (!p.group) return toast("This profile has no group — set one first", true);
+      const first = lastExtRows[0];
+      const name = await dlg({ title: `Remove extension from ${p.group}`, text: "Name or slug of the extension to remove from every profile in this group.", input: true, value: (first && first.slug) || "", ok: "Remove", danger: true });
+      if (!name) return;
+      try {
+        const r = await invoke("extension_remove_group", { group: p.group, name });
+        const ok = r.filter(x => x.ok).length;
+        toast(ok === r.length ? `Removed from ${ok}/${r.length} profiles in ${p.group}` : `Removed from ${ok}/${r.length} — ${r.length - ok} did not have it`, ok < r.length);
+        refreshExt();
+      } catch (e) { toast(String(e), true); }
+    };
+    refreshExt();
+    $("dz-del").onclick = () => askDelete([p.id]);
+  }
+}
+
+/* ---------------- proxies ---------------- */
+function renderProxies() {
+  const rows = $("prows");
+  if (!S.proxies.length) {
+    rows.innerHTML = `<div class="empty"><div class="big"><i class="ic ic-globe"></i></div>
+      <div><b>No proxies yet</b><div style="font-size:12.5px;margin-top:2px">Add one and it is checked against its real exit IP.</div></div></div>`;
+    return;
+  }
+  rows.innerHTML = S.proxies.map(x => {
+    const c = x.check || {};
+    const badge = !c.status || c.status === "unknown"
+      ? `<span class="tag">unchecked</span>`
+      : c.status === "ok" ? `<span class="tag g">ok</span>` : `<span class="tag r">fail</span>`;
+    const exit = c.status === "ok"
+      ? `${esc(c.ip || "?")} ${c.country ? `<span class="prox">${flag(c.country, "flag-lg")}<span class="tag">${esc(c.country)}</span></span>` : ""} ${c.city ? esc(c.city) : ""}`
+      : `<span style="color:#d1364b">${esc(c.error || "not checked")}</span>`;
+    return `<div class="tr row" data-pid="${esc(x.id)}" style="grid-template-columns:1fr 1.2fr 1fr 90px 1.3fr 120px">
+      <div style="min-width:0"><div class="nm" style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis">${esc(x.label || x.host)}</div>
+        <div class="sub" style="font-size:11px;color:var(--muted)">${esc(x.scheme)} · ${x.user ? "auth" : "no auth"}</div></div>
+      <span class="cell mono">${esc(x.host)}:${x.port}</span>
+      <span class="cell">${x.group ? `<span class="tag a">${esc(x.group)}</span>` : "—"}</span>
+      <span class="cell mono">${c.latency_ms ? c.latency_ms + " ms" : "—"}</span>
+      <span class="cell" style="font-size:12px">${badge} ${exit}</span>
+      <span class="actions">
+        <button class="icon" data-pact="check" title="Check exit IP"><i class="ic ic-check"></i></button>
+        <button class="icon" data-pact="edit" title="Edit"><i class="ic ic-pencil"></i></button>
+        <button class="icon danger" data-pact="del" title="Delete"><i class="ic ic-trash"></i></button>
+      </span></div>`;
+  }).join("");
+  rows.querySelectorAll("[data-pid]").forEach(el => {
+    const id = el.dataset.pid;
+    el.querySelectorAll("[data-pact]").forEach(b => b.onclick = async (e) => {
+      e.stopPropagation();
+      const act = b.dataset.pact;
+      if (act === "check") {
+        b.innerHTML = spin; b.disabled = true;
+        try { const c = await invoke("check_proxy", { id }); toast(c.status === "ok" ? `Exit ${c.ip || "?"} · ${c.latency_ms || 0} ms` : (c.error || "failed"), c.status !== "ok"); }
+        catch (err) { toast(String(err), true); }
+        await load();
+      }
+      if (act === "del") askDeleteProxy(id);
+      if (act === "edit") {
+        const x = S.proxies.find(v => v.id === id); if (!x) return;
+        // Never put the stored password in the DOM: the backend keeps the old
+        // password when the masked placeholder is submitted unchanged.
+        $("p-scheme").value = "";
+        $("p-input").value = `${x.scheme}://${x.user ? x.user + ":" + (x.pass || "****") + "@" : ""}${x.host}:${x.port}`;
+        $("p-label").value = x.label || ""; $("p-group").value = x.group || "";
+        openPModal(id);
+      }
+    });
+  });
+}
+
+/* ---------------- activity ---------------- */
+S.auditFilter = { q: "", kind: "", status: "" };
+function auditVisible() {
+  const f = S.auditFilter;
+  const q = f.q.trim().toLowerCase();
+  return (S.audit || []).filter(e => {
+    if (f.kind && e.kind !== f.kind) return false;
+    if (f.status && (e.status || "ok") !== f.status) return false;
+    if (q && !(`${e.kind} ${e.detail || ""} ${e.profile || ""}`.toLowerCase().includes(q))) return false;
+    return true;
+  });
+}
+function renderActivity() {
+  const evs = auditVisible();
+  // Keep the kind dropdown in sync with what has actually been logged.
+  const kinds = [...new Set((S.audit || []).map(e => e.kind))].sort();
+  const ksel = $("a-kind");
+  const cur = ksel.value;
+  ksel.innerHTML = `<option value="">All kinds</option>` + kinds.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
+  ksel.value = kinds.includes(cur) ? cur : "";
+  $("acount").textContent = String(evs.length);
+  $("feed").innerHTML = evs.length ? evs.map(e => `
+    <div class="ev"><span class="t">${esc(when(e.at))}</span><span class="k">${esc(e.kind)}</span>
+      <span class="d">${esc(e.detail || "")}${e.profile ? ` <span class="tag">${esc(e.profile)}</span>` : ""}</span>
+      <span><span class="tag ${e.status === "ok" ? "g" : "r"}">${esc(e.status || "ok")}</span></span></div>`).join("")
+    : `<div class="empty"><b>${(S.audit || []).length ? "No events match the filter" : "Nothing logged yet"}</b></div>`;
+}
+$("a-q").addEventListener("input", () => { S.auditFilter.q = $("a-q").value; renderActivity(); });
+$("a-kind").addEventListener("change", () => { S.auditFilter.kind = $("a-kind").value; renderActivity(); });
+$("a-status").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-st]"); if (!b) return;
+  S.auditFilter.status = b.dataset.st;
+  $("a-status").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  renderActivity();
+});
+
+/* ---------------- scheduler ---------------- */
+S.schedule = [];
+function fmtAt(unix) { const d = new Date(unix * 1000); return isNaN(d) ? "—" : d.toLocaleString(); }
+function renderSchedule() {
+  const list = S.schedule || [];
+  $("sch-list").innerHTML = list.length ? list.map(t => `
+    <div class="ev"><span class="t">${esc(fmtAt(t.at))}${t.due ? " · DUE" : ""}</span>
+      <span class="k">${esc(t.action)}</span>
+      <span class="d">${esc((t.profiles || []).join(", "))}${t.repeat_secs ? ` · every ${t.repeat_secs}s` : ""}</span>
+      <span><button class="btn sm" data-sch-del="${esc(t.id)}">Remove</button></span></div>`).join("")
+    : `<div class="empty" style="padding:10px 0"><small>No scheduled tasks.</small></div>`;
+  $("sch-list").querySelectorAll("[data-sch-del]").forEach(b => b.onclick = async () => {
+    try { await invoke("schedule_remove", { id: b.dataset.schDel }); await loadSchedule(); } catch (e) { toast(String(e), true); }
+  });
+}
+async function loadSchedule() {
+  try {
+    const r = await invoke("schedule_list");
+    S.schedule = r.tasks || [];
+    renderSchedule();
+    const sel = $("sch-profile");
+    const cur = sel.value;
+    sel.innerHTML = S.profiles.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+    if (cur) sel.value = cur;
+  } catch (e) { /* backend older than UI: keep quiet */ }
+}
+$("sch-add").onclick = async () => {
+  const at = $("sch-at").value ? Math.floor(new Date($("sch-at").value).getTime() / 1000) : 0;
+  if (!at) return toast("Pick a date and time", true);
+  const profiles = [...$("sch-profile").selectedOptions].map(o => o.value);
+  if (!profiles.length) return toast("Pick at least one profile", true);
+  try {
+    await invoke("schedule_add", { action: $("sch-action").value, profiles, at, repeatSecs: Number($("sch-repeat").value) || 0 });
+    toast("Task added"); $("sch-at").value = ""; $("sch-repeat").value = "0"; await loadSchedule();
+  } catch (e) { toast(String(e), true); }
+};
+$("sch-run").onclick = async () => {
+  try {
+    const r = await invoke("schedule_run_due");
+    toast(`Fired ${(r.fired || []).length} task(s)`); await loadSchedule();
+  } catch (e) { toast(String(e), true); }
+};
+
+/* ---------------- settings ---------------- */
+function renderSettings() {
+  const s = S.settings || {};
+  if (!S.settingsDirty) {
+    $("s-headless").checked = !!s.headless_default;
+    $("s-logs").checked = !!s.keep_logs;
+    $("s-api-enabled").checked = !!s.api_enabled;
+    $("s-api-port").value = s.api_port || 3001;
+    $("s-api-token").value = s.api_token || "";
+    setSelect("s-max", s.max_concurrent ?? 25);
+    setSelect("s-bkeep", s.backup_keep ?? 10);
+    $("s-encrypt").checked = s.encrypt_profile_data !== false;
+  }
+  $("s-vault-note").textContent = s.master_password
+    ? (s.vault_locked
+      ? "On — locked. Enter the master password at the prompt to open profiles in this run."
+      : "On — the vault key is wrapped with Argon2id. After restarting the app you will be asked for the password; CLI runs need ANTIDETECT_MASTER_PASSWORD.")
+    : "Off — DPAPI only. On: the vault key is wrapped with Argon2id from a password, so another process in the same Windows account cannot open profiles without it.";
+  $("s-vault-state").textContent = s.master_password ? "master password" : "DPAPI";
+  $("s-vault-toggle").textContent = s.master_password ? "Disable…" : "Enable…";
+  $("s-api-state").textContent = S.apiStarted ? `on :${S.apiStarted}` : (s.api_enabled ? "on boot" : "off");
+  $("s-vault-pw").hidden = true;
+  $("s-engine-path").textContent = S.engine.path || "not found";
+  $("s-api-status").textContent = S.apiStarted ? `listening on 127.0.0.1:${S.apiStarted} (stop with the toggle)` : "not started";
+  $("s-root").textContent = S.root || "—";
+  renderAppUpdate();
+}
+["s-headless", "s-logs", "s-api-enabled", "s-api-port", "s-api-token", "s-max", "s-bkeep", "s-encrypt"].forEach(k => $(k).addEventListener("input", () => { S.settingsDirty = true; }));
+$("s-vault-toggle").onclick = async () => {
+  const pwEl = $("s-vault-pw");
+  if (pwEl.hidden) {
+    pwEl.hidden = false; pwEl.focus();
+    $("s-vault-toggle").textContent = "Confirm";
+    return;
+  }
+  const pw = pwEl.value;
+  if (!pw) return toast("Enter the master password", true);
+  const enabled = !!(S.settings && S.settings.master_password);
+  try {
+    const r = enabled ? await invoke("vault_disable", { password: pw }) : await invoke("vault_enable", { password: pw });
+    pwEl.value = ""; pwEl.hidden = true;
+    S.settings = { ...(S.settings || {}), master_password: !!r.master_password };
+    renderSettings(); toast(`Master password ${r.master_password ? "enabled" : "disabled"} — ${r.files_converted} file(s) converted`);
+  } catch (e) { toast(String(e), true); }
+};
+$("s-save").onclick = async () => {
+  try {
+    const s = {
+      headless_default: $("s-headless").checked,
+      keep_logs: $("s-logs").checked,
+      api_enabled: $("s-api-enabled").checked,
+      api_port: Number($("s-api-port").value) || 3001,
+      api_token: $("s-api-token").value,
+      max_concurrent: Math.max(0, Math.min(200, Number($("s-max").value) || 0)),
+      backup_keep: Math.max(0, Math.min(1000, Number($("s-bkeep").value) || 0)),
+      encrypt_profile_data: $("s-encrypt").checked,
+    };
+    const saved = await invoke("save_settings", { s });
+    S.settings = saved; S.settingsDirty = false; renderSettings(); toast("Settings saved");
+  } catch (e) { toast(String(e), true); }
+};
+$("s-copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("s-api-token").value); toast("Token copied"); }
+  catch { $("s-api-token").select(); toast("Press Ctrl+C to copy"); }
+};
+$("s-rotate").onclick = async () => {
+  try { const t = await invoke("rotate_token"); $("s-api-token").value = t; toast("Token rotated — applies immediately on the running API"); }
+  catch (e) { toast(String(e), true); }
+};
+$("s-start-api").onclick = async () => {
+  try { const port = await invoke("start_api"); S.apiStarted = port; renderSettings(); toast(`API on 127.0.0.1:${port}`); }
+  catch (e) { toast(String(e), true); }
+};
+$("v-unlock").onclick = async () => {
+  const pw = $("v-pw").value;
+  if (!pw) return toast("Enter the master password", true);
+  try {
+    await invoke("vault_unlock", { password: pw });
+    $("v-pw").value = ""; $("vmodal").classList.remove("on"); $("vmodal").dataset.locked = ""; document.body.classList.remove("locked");
+    restoreFocus();
+    await load(); toast("Vault unlocked");
+  } catch (e) { $("v-note").textContent = String(e); }
+};
+$("v-pw").onkeydown = (ev) => { if (ev.key === "Enter") $("v-unlock").click(); };
+$("s-export").onclick = async () => {
+  // Passwords are stripped by default: a bundle usually goes into a support
+  // ticket or a chat. A full backup is the rare case, so it asks first.
+  const secrets = await dlg({ title: "Export bundle", text: "Include proxy passwords? A full backup contains credentials — keep it private. Safe export blanks passwords.", ok: "Full backup", cancel: "Safe export" });
+  // Cancel here means "safe export", matching the original two-button confirm.
+  const fullBackup = !!secrets;
+  try {
+    const path = await invoke("save_file_dialog", { title: "Export bundle", name: "antidetect-bundle.json" });
+    if (!path) return;
+    await invoke("export_bundle", { secrets: fullBackup, path });
+    toast("Bundle: " + path + (secrets ? " (with secrets)" : " (passwords blanked)"));
+  } catch (e) { toast(String(e), true); }
+};
+$("s-import").onclick = async () => {
+  try {
+    const path = await invoke("pick_file", { title: "Import bundle", filter: "Bundle JSON" });
+    if (!path) return;
+    const r = await invoke("import_bundle", { path }); toast(`Imported ${r.added}, skipped ${r.skipped}`); await load();
+  } catch (e) { toast(String(e), true); }
+};
+
+$("s-backup").onclick = async () => {
+  try {
+    const path = await invoke("save_file_dialog", { title: "Backup all data", name: "antidetect-backup.json" });
+    if (!path) return;
+    const r = await invoke("backup_data", { path });
+    toast(`Backup: ${r.profiles} profiles, ${r.files} config files → ${path}`);
+  } catch (e) { toast(String(e), true); }
+};
+$("s-restore").onclick = async () => {
+  try {
+    const path = await invoke("pick_file", { title: "Restore backup", filter: "Backup JSON" });
+    if (!path) return;
+    const overwrite = await dlg({ title: "Restore backup", text: "Replace matching profiles and config files? Keep existing adds only missing entries.", ok: "Replace matching", cancel: "Keep existing" });
+    const r = await invoke("restore_data", { path, overwrite: !!overwrite });
+    toast(`Restored: +${r.added} added, ${r.replaced} replaced, ${r.skipped} skipped, ${r.files} config files`);
+    await load();
+  } catch (e) { toast(String(e), true); }
+};
+
+$("s-import-csv").onclick = async () => {
+  try {
+    const path = await invoke("pick_file", { title: "Import profiles/proxies", filter: "CSV or JSON" });
+    if (!path) return;
+    const r = await invoke("import_profiles", { path });
+    const err = r.errors && r.errors.length ? ` · ${r.errors.length} errors: ${r.errors[0]}` : "";
+    toast(`Profiles +${r.profiles_added}/${r.profiles_skipped} skipped · proxies +${r.proxies_added}/${r.proxies_skipped} skipped${err}`, !!err);
+    await load();
+  } catch (e) { toast(String(e), true); }
+};
+
+/* ---------------- actions ---------------- */
+async function doLaunch(id) {
+  if (isLaunching(id)) return;
+  try {
+    box("busy", `${spin}Starting browser…`);
+    await invoke("launch_profile", { id });
+    toast("Launching…");
+    setTimeout(load, 700);
+    setTimeout(load, 2500);
+  } catch (e) {
+    const msg = String(e);
+    // A proxy that does not answer is the one launch failure worth overriding:
+    // the profile may be pointed at a proxy that is down right now.
+    if (/proxy .* does not answer|cannot be used/.test(msg) && await dlg({ title: "Proxy is not answering", text: msg + " Launch anyway?", ok: "Launch anyway", danger: true })) {
+      try {
+        await invoke("launch_profile", { id, allowDeadProxy: true });
+        toast("Launching…"); setTimeout(load, 700); setTimeout(load, 2500);
+        return;
+      } catch (e2) { box("err", esc(String(e2))); toast(String(e2), true); return; }
+    }
+    box("err", esc(msg)); toast(msg, true);
+  }
+}
+async function doStop(id) {
+  try { await invoke("stop_profile", { id }); toast("Stopped"); await load(); }
+  catch (e) { toast(String(e), true); }
+}
+async function doFingerprint() {
+  const id = S.selected; if (!id) return;
+  setTab("fingerprint");
+  box("busy", `${spin}Reading fingerprint from a headless session…`);
+  try {
+    const res = await invoke("fingerprint_profile", { id, headless: true });
+    renderReport(res.report);
+    box("ok", "Fingerprint read successfully.");
+  } catch (e) { box("err", esc(String(e))); }
+}
+async function doVerify() {
+  const id = S.selected; if (!id) return;
+  box("busy", `${spin}Reloading and comparing…`);
+  try {
+    const r = await invoke("verify_profile", { id });
+    box(r.stable ? "ok" : "err", r.stable ? "Stable across reload." : "Fingerprint changed after reload!");
+  } catch (e) { box("err", esc(String(e))); }
+}
+async function doPerf() {
+  const id = S.selected; if (!id) return;
+  const out = $("fp-perf-out");
+  out.innerHTML = `<div class="status-box busy">${spin}Benchmarking cold and warm launch…</div>`;
+  try {
+    const b = await invoke("perf_check", { id, samples: 10 });
+    out.innerHTML = `<div class="cards">
+      <div class="metric"><div class="k">Cold start</div><div class="v">${b.cold_ms} ms</div></div>
+      <div class="metric"><div class="k">Warm start</div><div class="v">${b.warm_ms} ms</div></div>
+      <div class="metric"><div class="k">CDP round-trip</div><div class="v">${Number(b.eval_ms).toFixed(1)} ms</div></div>
+      <div class="metric"><div class="k">New tab</div><div class="v">${b.new_tab_ms} ms</div></div>
+      <div class="metric wide"><div class="k">Browser memory (tree)</div><div class="v">${Number(b.rss_mb).toFixed(0)} MB</div></div>
+    </div>${b.ok ? "" : `<div class="status-box err">${esc(b.note)}</div>`}`;
+  } catch (e) { out.innerHTML = `<div class="status-box err">${esc(String(e))}</div>`; }
+}
+async function doPrivacy() {
+  const id = S.selected; if (!id) return;
+  const rows = $("pv-rows");
+  rows.innerHTML = `<div class="status-box busy">${spin}Launching an isolated session and probing it…</div>`;
+  try {
+    const r = await invoke("privacy_check", { id, headless: true });
+    $("pv-tally").innerHTML = `
+      <div class="metric"><div class="k">Passed</div><div class="v" style="color:#0f9f6e">${r.tally.pass}</div></div>
+      <div class="metric"><div class="k">Warnings</div><div class="v" style="color:#b7791f">${r.tally.warn}</div></div>
+      <div class="metric"><div class="k">Failed</div><div class="v" style="color:#d1364b">${r.tally.fail}</div></div>
+      <div class="metric"><div class="k">Checks</div><div class="v">${r.tally.total}</div></div>`;
+    rows.innerHTML = r.rows.map(x => `
+      <div class="chk ${esc(x.status)}"><div class="ico">${x.status === "pass" ? "✓" : x.status === "warn" ? "!" : "×"}</div>
+        <div><b>${esc(x.label)}</b><span>${esc(x.detail)}</span></div>
+        <span class="tag ${x.status === "pass" ? "g" : x.status === "warn" ? "y" : "r"}">${esc(x.status)}</span></div>`).join("");
+    box(r.tally.fail ? "err" : r.tally.warn ? "busy" : "ok",
+      r.tally.fail ? `${r.tally.fail} check(s) failed` : r.tally.warn ? `${r.tally.warn} warning(s)` : "All privacy checks passed");
+  } catch (e) { rows.innerHTML = `<div class="status-box err">${esc(String(e))}</div>`; }
+}
+
+function renderReport(r) {
+  const cards = $("fp-cards"); if (!cards || !r) return;
+  const items = [
+    ["Timezone", r.timezone], ["Locale", r.locale], ["Canvas hash", r.canvasHash],
+    ["Audio hash", r.audioHash], ["Screen", Array.isArray(r.screen) ? `${r.screen[0]}×${r.screen[1]}${r.screen[5] === 1 ? "" : " @" + r.screen[5] + "x"}` : r.screen],
+    ["Cores / RAM", `${r.hardwareConcurrency} / ${r.deviceMemory}`],
+  ];
+  cards.innerHTML = items.map(([k, v]) =>
+    `<div class="metric"><div class="k">${k}</div><div class="v">${esc(typeof v === "object" ? JSON.stringify(v) : v)}</div></div>`).join("")
+    + `<div class="metric wide"><div class="k">User agent</div><div class="v small mono" style="font-size:11px">${esc(r.ua || "")}</div></div>
+       <div class="metric wide"><div class="k">WebGL</div><div class="v small">${esc(r.webgl?.vendor || "")} · ${esc(r.webgl?.renderer || "")}</div></div>`;
+}
+
+let _dlgDone = null;
+function dlgDone(v) {
+  const f = _dlgDone; _dlgDone = null;
+  const had = $("cmodal").classList.contains("on");
+  $("cmodal").classList.remove("on");
+  if (!$("modal").classList.contains("on") && !$("pmodal").classList.contains("on")) $("scrim").classList.remove("on");
+  if (had && !anyModalOpen()) restoreFocus();
+  if (f) f(v);
+}
+// Promise-based replacement for native confirm()/prompt(), rendered in the app's own modal.
+function dlg({ title, text = "", input = false, value = "", placeholder = "", ok = "OK", cancel = "Cancel", danger = false }) {
+  if (_dlgDone) _dlgDone(null);
+  return new Promise(res => {
+    _dlgDone = res;
+    $("c-title").textContent = title;
+    $("c-text").textContent = text;
+    $("c-body").hidden = !input;
+    $("c-inp").value = value; $("c-inp").placeholder = placeholder;
+    $("c-yes").textContent = ok; $("c-yes").className = "btn " + (danger ? "danger" : "primary");
+    $("c-no").textContent = cancel;
+    rememberFocus();
+    $("cmodal").classList.add("on"); $("scrim").classList.add("on");
+    $("c-yes").onclick = () => dlgDone(input ? $("c-inp").value : true);
+    $("c-no").onclick = () => dlgDone(null);
+    focusModal("cmodal", input ? "c-inp" : "c-yes");
+  });
+}
+$("c-inp").onkeydown = (e) => { if (e.key === "Enter") $("c-yes").click(); };
+
+function askDelete(ids) {
+  $("c-title").textContent = ids.length > 1 ? `Delete ${ids.length} profiles?` : "Delete this profile?";
+  $("c-text").textContent = "Cookies and browser data are removed with it. This cannot be undone.";
+  $("c-yes").textContent = "Delete"; $("c-yes").className = "btn danger"; $("c-body").hidden = true;
+  rememberFocus();
+  $("cmodal").classList.add("on"); $("scrim").classList.add("on");
+  focusModal("cmodal", "c-no");
+  $("c-yes").onclick = async () => {
+    try {
+      let n;
+      if (ids.length > 1) n = await invoke("remove_profiles", { ids });
+      else { await invoke("remove_profile", { id: ids[0] }); n = 1; }
+      S.sel.clear();
+      $("cmodal").classList.remove("on"); $("scrim").classList.remove("on");
+      restoreFocus();
+      if (ids.includes(S.selected)) closeDrawer();
+      toast(`${n} profile${n === 1 ? "" : "s"} deleted`);
+      await load();
+    } catch (e) { toast(String(e), true); }
+  };
+  $("c-no").onclick = () => { $("cmodal").classList.remove("on"); $("scrim").classList.remove("on"); restoreFocus(); };
+}
+function askDeleteProxy(id) {
+  const x = S.proxies.find(v => v.id === id);
+  $("c-title").textContent = "Delete proxy?";
+  $("c-text").textContent = `“${x?.label || id}” will be unassigned from every profile that uses it.`;
+  $("c-yes").textContent = "Delete"; $("c-yes").className = "btn danger"; $("c-body").hidden = true;
+  rememberFocus();
+  $("cmodal").classList.add("on"); $("scrim").classList.add("on");
+  focusModal("cmodal", "c-no");
+  $("c-yes").onclick = async () => {
+    try { await invoke("delete_proxy", { id }); $("cmodal").classList.remove("on"); $("scrim").classList.remove("on"); restoreFocus(); toast("Proxy deleted"); await load(); }
+    catch (e) { toast(String(e), true); }
+  };
+  $("c-no").onclick = () => { $("cmodal").classList.remove("on"); $("scrim").classList.remove("on"); restoreFocus(); };
+}
+
+/* ---------------- modals ---------------- */
+function fillProxySelect() {
+  const sel = $("f-proxy");
+  sel.innerHTML = `<option value="">Direct connection</option>` +
+    S.proxies.map(x => `<option value="${esc(x.id)}">${esc(x.label || x.host + ":" + x.port)}</option>`).join("");
+}
+/* Preset selects in the new-profile modal: every surface is a choice list
+   (Auto | presets | Custom); the text input only appears for Custom. */
+function fillCreatePresets() {
+  const { tz, devices } = presets();
+  const opt = (v, label) => `<option value="${esc(v)}">${esc(label)}</option>`;
+  $("f-device-preset").innerHTML = opt("", "Auto (from name)") +
+    devices.map((d, i) => opt(String(i), d.label || d.screen)).join("") + opt("custom", "Custom mix");
+  $("f-screen-preset").innerHTML = opt("", "Auto") + uniqueScreens().map(s => opt(s, s)).join("") + opt("custom", "Custom");
+  $("f-tz-preset").innerHTML = opt("", "Auto") + tz.map(x => opt(x.tz, x.tz)).join("") + opt("custom", "Custom");
+  $("f-hw-preset").innerHTML = opt("", "Auto") + [2, 4, 6, 8, 12, 16, 24, 32].map(v => opt(String(v), String(v))).join("") + opt("custom", "Custom");
+  $("f-mem-preset").innerHTML = opt("", "Auto") + [4, 8, 16, 32, 64].map(v => opt(String(v), String(v))).join("") + opt("custom", "Custom");
+  const gpus = [...new Set(devices.map(d => d.webgl))];
+  $("f-webgl-preset").innerHTML = opt("", "Auto") +
+    gpus.map(w => { const d = devices.find(x => x.webgl === w); return opt(w, d.label || w.split("|")[1] || w); }).join("") + opt("custom", "Custom");
+  syncCreatePresets();
+}
+// [input id, select id, device key] — device preset owns the non-tz four.
+const CREATE_FIELDS = [["f-screen", "f-screen-preset", "screen"], ["f-tz", "f-tz-preset", "tz"], ["f-hw", "f-hw-preset", "hw"], ["f-mem", "f-mem-preset", "mem"], ["f-webgl", "f-webgl-preset", "webgl"]];
+const DEVICE_FIELDS = CREATE_FIELDS.filter(([, , k]) => k !== "tz");
+function syncCreatePresets() {
+  const { devices } = presets();
+  const devIdx = devices.findIndex(d => DEVICE_FIELDS.every(([inp, , k]) => $(inp).value.trim() === String(d[k] ?? "")));
+  const anyDev = DEVICE_FIELDS.some(([inp]) => $(inp).value.trim());
+  $("f-device-preset").value = !anyDev ? "" : (devIdx >= 0 ? String(devIdx) : "custom");
+}
+// Point a field at v: hidden input carries the value, select shows it as a
+// preset when known, otherwise flips to Custom and reveals the text input.
+function setCreateField(inp, sel, v) {
+  const s = $(sel);
+  $(inp).value = v;
+  const known = [...s.options].some(o => o.value === v && o.value !== "custom");
+  s.value = known ? v : (v === "" ? "" : "custom");
+  $(inp).hidden = known || v === "";
+}
+function createFieldFromSelect(inp, sel) {
+  const v = $(sel).value;
+  if (v === "custom") { $(inp).hidden = false; $(inp).value = ""; $(inp).focus(); }
+  else { $(inp).hidden = true; $(inp).value = v; }
+  syncCreatePresets();
+}
+function createDeviceFromSelect() {
+  const { devices } = presets();
+  const v = $("f-device-preset").value;
+  const d = v !== "" && v !== "custom" ? devices[+v] : null;
+  for (const [inp, sel, k] of DEVICE_FIELDS) setCreateField(inp, sel, d ? String(d[k] ?? "") : "");
+  if (v === "custom") $("f-screen-preset").focus();
+}
+function wireCreatePresets() {
+  $("f-device-preset").onchange = createDeviceFromSelect;
+  for (const [inp, sel] of CREATE_FIELDS) {
+    $(sel).onchange = () => createFieldFromSelect(inp, sel);
+    $(inp).addEventListener("input", () => {
+      const v = $(inp).value.trim();
+      const s = $(sel);
+      s.value = v === "" ? "" : ([...s.options].some(o => o.value === v && o.value !== "custom") ? v : "custom");
+      syncCreatePresets();
+    });
+  }
+  $("f-random").onclick = () => {
+    const { tz, devices } = presets();
+    const d = randPick(devices), t = randPick(tz).tz;
+    for (const [inp, sel, k] of DEVICE_FIELDS) setCreateField(inp, sel, String(d[k] ?? ""));
+    setCreateField("f-tz", "f-tz-preset", t);
+    syncCreatePresets();
+    // Keep at least one noise surface on: all-off is an explicit choice.
+    let keys = [];
+    while (!keys.length) keys = NOISE_SETS.all.filter(() => Math.random() < 0.5);
+    setNoise($("f-noise"), keys);
+  };
+}
+wireCreatePresets();
+function openModal() {
+  fillProxySelect();
+  const ts = $("f-tpl");
+  ts.innerHTML = `<option value="">No template</option>` +
+    (S.templates || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+  ts.value = "";
+  fillCreatePresets();
+  $("f-tpl-del").hidden = true;
+  $("f-count").value = "1";
+  ["f-name","f-proxy","f-url","f-extra","f-group","f-tags","f-note","f-screen","f-tz","f-hw","f-mem","f-webgl","f-totp"].forEach(k => ($(k).value = ""));
+  for (const [inp, sel] of CREATE_FIELDS) { $(inp).hidden = true; $(sel).value = ""; }
+  $("f-device-preset").value = "";
+  document.querySelectorAll("#f-noise input").forEach(x => (x.checked = true));
+  rememberFocus();
+  $("modal").classList.add("on"); $("scrim").classList.add("on");
+  focusModal("modal", "f-name");
+}
+$("f-tpl").addEventListener("change", () => {
+  const t = (S.templates || []).find(x => x.id === $("f-tpl").value);
+  $("f-tpl-del").hidden = !t;
+  if (!t) return;
+  $("f-group").value = t.group || "";
+  $("f-tags").value = (t.tags || []).join(", ");
+  $("f-note").value = t.note || "";
+  $("f-url").value = t.start_url || "";
+  $("f-extra").value = (t.extra_urls || []).join("\n");
+  fillProxySelect();
+  $("f-proxy").value = t.proxy_id && S.proxies.some(x => x.id === t.proxy_id) ? t.proxy_id : "";
+});
+$("f-tpl-del").onclick = async () => {
+  const t = (S.templates || []).find(x => x.id === $("f-tpl").value);
+  if (!t || !(await dlg({ title: "Delete template?", text: `“${t.name}” will be removed. Profiles already created from it keep their fields.`, ok: "Delete", danger: true }))) return;
+  try {
+    await invoke("template_remove", { id: t.id });
+    S.templates = (S.templates || []).filter(x => x.id !== t.id);
+    $("f-tpl").value = ""; $("f-tpl-del").hidden = true;
+    toast("Template deleted");
+  } catch (e) { toast(String(e), true); }
+};
+function closeModal() {
+  const had = anyModalOpen();
+  $("modal").classList.remove("on"); $("pmodal").classList.remove("on"); $("cmodal").classList.remove("on");
+  $("scrim").classList.remove("on");
+  if (_dlgDone) { const f = _dlgDone; _dlgDone = null; f(null); }
+  if (had && !anyModalOpen()) restoreFocus();
+}
+function readCreateOverrides() {
+  const ov = {};
+  const put = (k, id) => { const v = $(id).value.trim(); if (v) ov[k] = v; };
+  put("screen", "f-screen"); put("timezone", "f-tz"); put("hw", "f-hw");
+  put("mem", "f-mem"); put("webgl", "f-webgl"); put("totp", "f-totp");
+  const extra = $("f-extra").value.trim();
+  if (extra) ov.extra_urls = extra;
+  const noise = [...document.querySelectorAll("#f-noise input")].filter(x => x.checked).map(x => x.dataset.n);
+  ov.noise = noise.length ? noise.join(",") : "none";
+  return ov;
+}
+function resetCreateForm() {
+  ["f-name","f-proxy","f-group","f-tags","f-note","f-url","f-extra","f-screen","f-tz","f-hw","f-mem","f-webgl","f-totp"].forEach(k => ($(k).value = ""));
+  $("f-count").value = "1";
+  $("f-tpl").value = ""; $("f-tpl-del").hidden = true;
+  $("f-device-preset").value = "";
+  for (const [inp, sel] of CREATE_FIELDS) { $(inp).hidden = true; $(sel).value = ""; }
+  document.querySelectorAll("#f-noise input").forEach(x => (x.checked = true));
+}
+async function createProfile() {
+  const name = $("f-name").value.trim();
+  if (!name) return toast("Name is required", true);
+  const count = Math.max(1, Math.min(200, parseInt($("f-count").value, 10) || 1));
+  const overrides = readCreateOverrides();
+  try {
+    if (count > 1) {
+      // A batch is spread round-robin over the proxy library, starting at the
+      // one picked here, which is the whole point of creating twenty at once.
+      // Picking "Direct" is the operator saying: no proxy for this batch.
+      const picked = $("f-proxy").value;
+      const proxyIds = picked
+        ? [picked, ...S.proxies.map(x => x.id).filter(i => i !== picked)]
+        : [];
+      const r = await invoke("create_profiles", {
+        count, prefix: name, group: $("f-group").value, tags: $("f-tags").value,
+        note: $("f-note").value, startUrl: $("f-url").value, proxyIds,
+        templateId: $("f-tpl").value || null, overrides,
+      });
+      resetCreateForm();
+      closeModal(); await load();
+      const bad = r.errors && r.errors.length;
+      toast(`${r.created.length} profiles created${r.skipped ? `, ${r.skipped} skipped` : ""}${bad ? `, ${bad} failed: ${r.errors[0]}` : ""}`, !!bad);
+      return;
+    }
+    const p = await invoke("create_profile", {
+      name, group: $("f-group").value, tags: $("f-tags").value,
+      note: $("f-note").value, proxyId: $("f-proxy").value || null, startUrl: $("f-url").value,
+      templateId: $("f-tpl").value || null, overrides,
+    });
+    resetCreateForm();
+    closeModal(); await load(); openDrawer(p.id); toast("Profile created");
+  } catch (e) { toast(String(e), true); }
+}
+let editingProxy = null;
+function openPModal(id) {
+  editingProxy = id || null;
+  if (id === null) $("p-scheme").value = "";
+  rememberFocus();
+  $("pmodal").classList.add("on"); $("scrim").classList.add("on");
+  focusModal("pmodal", "p-input");
+}
+async function submitProxy() {
+  const raw = $("p-input").value.trim();
+  if (!raw) return toast("Paste a proxy", true);
+  const scheme = $("p-scheme").value;
+  const text = scheme ? raw.split("\n").map(l => {
+    const t = l.trim(); if (!t || t.includes("://")) return t;
+    return scheme + "://" + t;
+  }).join("\n") : raw;
+  const label = $("p-label").value.trim(), group = $("p-group").value.trim();
+  if (editingProxy) {
+    const id = editingProxy;
+    const input = text;
+    try {
+      await invoke("edit_proxy", { id, input, label, group });
+      ["p-input", "p-label", "p-group"].forEach(k => ($(k).value = ""));
+      closeModal(); await load(); toast("Proxy updated — checking…");
+      const c = await invoke("check_proxy", { id });
+      toast(c.status === "ok" ? `Exit ${c.ip || "?"} · ${c.latency_ms || 0} ms` : (c.error || "check failed"), c.status !== "ok");
+      await load();
+    } catch (e) { toast(String(e), true); }
+    return;
+  }
+  try {
+    const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
+    let added = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const name = lines.length === 1 ? label : (label ? `${label} ${i + 1}` : "");
+      await invoke("add_proxy", { input: lines[i], label: name, group }); added++;
+    }
+    ["p-input", "p-label", "p-group"].forEach(k => ($(k).value = ""));
+    closeModal(); await load();
+    toast(`${added} proxy added — checking…`);
+    if (added === 1) {
+      const px = S.proxies.find(x => !x.check || !x.check.status || x.check.status === "unknown");
+      if (px) { const c = await invoke("check_proxy", { id: px.id }); await load(); toast(c.status === "ok" ? `Exit ${c.ip} · ${c.country || ""}` : (c.error || "check failed"), c.status !== "ok"); }
+    } else if (added > 1) {
+      const res = await invoke("check_all_proxies");
+      const ok = res.filter(c => c.status === "ok").length;
+      await load(); toast(`${ok}/${res.length} proxies reachable`, ok !== res.length);
+    }
+  } catch (e) { toast(String(e), true); }
+}
+
+function box(kind, html) {
+  const b = $("status"); b.className = "status-box " + kind; b.innerHTML = html; b.hidden = false;
+}
+
+/* ---------------- wiring ---------------- */
+function go(page) { S.page = page; renderSidebar(); if (page === "activity") renderActivity(); if (page === "settings") loadSchedule(); }
+document.querySelectorAll(".nav[data-page]").forEach(n => n.onclick = () => go(n.dataset.page));
+$("new").onclick = () => deOpen();
+$("more").onclick = () => $("more-bar").toggleAttribute("hidden");
+$("m-close").onclick = closeModal; $("m-cancel").onclick = closeModal; $("m-create").onclick = createProfile;
+// The classic quick-create modal remains reachable from the editor and via openModal().
+$("f-name").onkeydown = (e) => { if (e.key === "Enter") createProfile(); };
+$("p-new").onclick = () => { editingProxy = null; $("p-input").value = ""; $("p-label").value = ""; $("p-group").value = ""; $("p-scheme").value = ""; openPModal(null); };
+$("p-close").onclick = closeModal; $("p-cancel").onclick = closeModal; $("p-add").onclick = submitProxy;
+$("p-check-all").onclick = async (e) => {
+  const btn = e.currentTarget; btn.disabled = true; btn.innerHTML = spin + "Checking…";
+  try { const res = await invoke("check_all_proxies"); const ok = res.filter(c => c.status === "ok").length; toast(`${ok}/${res.length} proxies reachable`, ok !== res.length); }
+  catch (err) { toast(String(err), true); }
+  btn.disabled = false; btn.innerHTML = `<i class="ic ic-check"></i>Check all`;
+  await load();
+};
+// One entry point for both refresh buttons; never clobber unsaved settings edits.
+async function reloadAll() {
+  const dirty = S.settingsDirty;
+  await load();
+  toast(dirty ? "Settings have unsaved edits" : "Reloaded", dirty);
+}
+$("refresh").onclick = reloadAll;
+$("engine-update").onclick = async () => {
+  S.engineUpdating = true; renderEngineBtn();
+  try {
+    // The backend reports one of: updated (version) | current | available.
+    const r = await invoke("engine_check", { update: true });
+    await load();
+    // updated is set even when the feed is newer but the download failed; the
+    // fresh engine label from load() tells the two apart.
+    if (r.updated) {
+      const done = S.engine.version === r.updated;
+      S.engineHasUpdate = !done; S.engineChecked = true;
+      if (done) toast(`Engine ${r.updated} installed — next launch uses it`);
+      else toast(`Engine ${r.available || r.updated} available but not installed`, true);
+    }
+    else if (r.available) { S.engineHasUpdate = true; toast(`Engine ${r.available} available but not installed`, true); }
+    else { S.engineHasUpdate = false; S.engineChecked = true; toast("Engine is up to date"); }
+  } catch (err) { toast(String(err), true); }
+  S.engineUpdating = false; renderEngineBtn();
+};
+// Silent check on startup: after an update and a restart the rail must say
+// "Up to date", not keep offering Update. Network errors leave Update clickable.
+async function checkEngineAvailability() {
+  if (!S.engine.found || S.engineChecked || S.engineUpdating) return;
+  try {
+    const r = await invoke("engine_check", { update: false });
+    S.engineHasUpdate = !!r.available;
+    S.engineChecked = true;
+    renderEngineBtn();
+  } catch (e) { /* offline: keep the manual Update button */ }
+}
+// Same idea for the app itself: one silent check at start. Failures are
+// swallowed here and only reported when the user asks from Settings.
+async function checkAppAvailability() {
+  if (S.appUpdate.checked || S.appUpdate.state !== "idle") return;
+  await checkAppUpdate(false);
+}
+$("up-check").onclick = () => checkAppUpdate(true);
+$("up-install").onclick = installAppUpdate;
+$("up-install2").onclick = installAppUpdate;
+$("up-later").onclick = () => { S.appUpdate.dismissed = true; renderAppUpdate(); };
+window.__engineBtnState = () => $("engine-update").dataset.state;
+window.__appUpdateState = () => ({ ...S.appUpdate, latest: S.appUpdate.latest ? { version: S.appUpdate.latest.version } : null, version: S.version });
+$("q").oninput = (e) => { S.q = e.target.value; renderProfiles(); };
+$("d-close").onclick = closeDrawer;
+async function copyProfileJson() {
+  const p = byId(S.selected); if (!p) return;
+  // The profile JSON as the UI knows it, with the inline proxy password masked:
+  // the clipboard is shared and should not carry a credential. (proxy_id records
+  // are not embedded; the TOTP secret never reaches the webview.)
+  const masked = { ...p, proxy: p.proxy && p.proxy.url ? { ...p.proxy, url: p.proxy.url.replace(/^(\w+:\/\/)([^@/]*@)/, "$1***@") } : p.proxy };
+  const text = JSON.stringify(masked, null, 2);
+  try { await navigator.clipboard.writeText(text); toast("Profile JSON copied"); }
+  catch { toast("Clipboard unavailable", true); }
+}
+$("scrim").onclick = () => { closeDrawer(); closeModal(); if (typeof deClose === "function") deClose(); };
+document.querySelectorAll(".tab").forEach(el => el.onclick = () => setTab(el.dataset.tab));
+$("sel-all").onclick = (e) => {
+  const on = e.target.checked;
+  visible().forEach(p => on ? S.sel.add(p.id) : S.sel.delete(p.id));
+  renderProfiles();
+};
+$("bulk-clear").onclick = () => { S.sel.clear(); renderProfiles(); };
+$("bulk-launch").onclick = async () => {
+  const ids = [...S.sel];
+  if (!ids.length) return;
+  const btn = $("bulk-launch");
+  btn.disabled = true; btn.textContent = `Launching ${ids.length}…`;
+  try {
+    const r = await invoke("launch_profiles", { ids, limit: 4 });
+    const ok = (r.started || []).length, bad = (r.failed || []).length;
+    toast(bad ? `Started ${ok}, failed ${bad}${r.failed[0] ? ": " + r.failed[0].error : ""}` : `Started ${ok} profiles`, bad > 0);
+    S.sel.clear();
+    setTimeout(load, 700);
+  } catch (e) { toast(String(e), true); }
+  finally { btn.disabled = false; btn.textContent = "Launch"; }
+};
+$("bulk-geo").onclick = async () => {
+  const ids = [...S.sel];
+  if (!ids.length) return;
+  const country = await dlg({ title: "Assign proxies by exit country", text: "2-letter country code (US, DE…). Leave empty for any checked exit.", input: true, placeholder: "US", ok: "Assign" });
+  if (country === null) return;
+  try {
+    const r = await invoke("assign_proxies_by_geo", { ids, country: country.trim() });
+    const n = (r.assigned || []).length;
+    toast(`Assigned proxies to ${n} profile${n === 1 ? "" : "s"}${country.trim() ? ` in ${country.trim().toUpperCase()}` : ""}`);
+    S.sel.clear(); await load();
+  } catch (e) { toast(String(e), true); }
+};
+$("bulk-stop").onclick = async () => {
+  const bad = [];
+  for (const id of [...S.sel]) { try { await invoke("stop_profile", { id }); } catch (e) { bad.push(String(e)); } }
+  if (bad.length) toast(`${bad.length} failed: ${bad[0]}`, true); else toast(`Stopped ${S.sel.size}`);
+  S.sel.clear(); await load();
+};
+$("bulk-del").onclick = () => askDelete([...S.sel]);
+$("stop-all").onclick = async () => {
+  try { const n = await invoke("stop_all"); toast(n ? `Stopped ${n} browsers` : "Nothing was running"); await load(); }
+  catch (e) { toast(String(e), true); }
+};
+$("tile").onclick = async () => {
+  try {
+    const r = await invoke("tile_windows", { cascade: false });
+    toast(r.failed?.length ? `Tiled ${r.tiled}, ${r.failed.length} failed` : `Tiled ${r.tiled} windows`, !!r.failed?.length);
+  } catch (e) { toast(String(e), true); }
+};
+$("cascade").onclick = async () => {
+  try {
+    const r = await invoke("tile_windows", { cascade: true });
+    toast(r.failed?.length ? `Cascaded ${r.tiled}, ${r.failed.length} failed` : `Cascaded ${r.tiled} windows`, !!r.failed?.length);
+  } catch (e) { toast(String(e), true); }
+};
+document.onkeydown = (e) => {
+  if (e.key === "Escape") { closeDrawer(); closeModal(); if (typeof deClose === "function") deClose(); closeMenu(); return; }
+  if (e.key === "Tab") {
+    const m = ["cmodal", "pmodal", "modal", "vmodal", "dmodal"].map(id => $(id)).find(x => x.classList.contains("on"));
+    if (m) {
+      const f = [...m.querySelectorAll('button:not([disabled]),input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),[href],[tabindex]:not([tabindex="-1"])')].filter(x => x.offsetParent !== null);
+      if (f.length) {
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !m.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && (document.activeElement === last || !m.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+      }
+    }
+  }
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); $("q").focus(); $("q").select(); return; }
+  if (mod && e.key.toLowerCase() === "n") { e.preventDefault(); if (!$("modal").classList.contains("on") && !$("dmodal").classList.contains("on")) deOpen(); return; }
+  if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
+    e.preventDefault(); $("q").focus(); return;
+  }
+};
+
+/* ---------------- context menu ---------------- */
+let _menuFor = null;
+function closeMenu() { $("ctx").classList.remove("on"); _menuFor = null; }
+function openMenu(x, y, id) {
+  const m = $("ctx"); _menuFor = id;
+  m.innerHTML = [
+    ["launch", "Launch"], ["stop", "Stop"], ["fp", "Fingerprint"], ["logs", "Launch log"], ["copy", "Copy ID"],
+    ["dup", "Duplicate"], ["del", "Delete"],
+  ].map(([a, label]) => `<button data-ctx="${a}">${label}</button>`).join("");
+  m.classList.add("on");
+  const w = m.offsetWidth || 170, h = m.offsetHeight || 220;
+  m.style.left = Math.min(x, window.innerWidth - w - 8) + "px";
+  m.style.top = Math.min(y, window.innerHeight - h - 8) + "px";
+}
+document.addEventListener("click", (e) => { if (!e.target.closest("#ctx")) closeMenu(); });
+$("ctx").onclick = async (e) => {
+  const b = e.target.closest("[data-ctx]"); const id = _menuFor; if (!b || !id) return;
+  closeMenu();
+  const act = b.dataset.ctx;
+  if (act === "launch") doLaunch(id);
+  else if (act === "stop") doStop(id);
+  else if (act === "fp") { openDrawer(id); setTab("fingerprint"); doFingerprint(); }
+  else if (act === "logs") { openDrawer(id); setTab("data"); setTimeout(() => $("lg-show")?.click(), 50); }
+  else if (act === "copy") { try { await navigator.clipboard.writeText(id); toast("Copied " + id); } catch { toast(id); } }
+  else if (act === "dup") { try { await invoke("duplicate_profile", { id, name: (byId(id)?.name || id) + " copy" }); toast("Duplicated"); await load(); } catch (err) { toast(String(err), true); } }
+  else if (act === "del") askDelete([id]);
+};
+
+// Live/Starting must track reality without a manual refresh. Never re-render a tab
+// body here: that would drop fingerprint/privacy results on every tick.
+setInterval(async () => {
+  try {
+    const b = await invoke("poll");
+    if (S._sig && b.sig !== S._sig) { await load(); return; }
+    S._sig = b.sig;
+    const before = JSON.stringify([S.live, S.launching]);
+    S.live = b.live; S.launching = b.launching;
+    if (before !== JSON.stringify([S.live, S.launching])) { renderProfiles(); renderDrawerHeader(); }
+    // Uptime in the badge tooltip ticks even when the set of live ids does not.
+    document.querySelectorAll("#rows .pill.live").forEach(el => {
+      const l = liveOf(el.closest(".row").dataset.id);
+      if (l) el.title = liveTip(l);
+    });
+  } catch {}
+}, 5000);
+
+renderProfiles(); // skeleton while the first bootstrap is in flight
+load().then(checkEngineAvailability).then(checkAppAvailability).catch(e => {
+  $("rows").innerHTML = `<div class="empty"><b>${esc(String(e))}</b><div style="font-size:12px">Is the backend responding?</div></div>`;
+});
+</script>
+<script src="dolphin-editor.js"></script>
+</body>
+</html>

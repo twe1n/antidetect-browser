@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux GUI deps (Tauri 2)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Cache browser engine
+        if: runner.os == 'Windows'
+        id: chrome-cache
+        uses: actions/cache@v4
+        with:
+          path: bin
+          key: chrome-engine-${{ runner.os }}-${{ hashFiles('tools/fetch-chrome.js') }}
+      - name: Fetch Chrome for Testing
+        if: runner.os == 'Windows' && steps.chrome-cache.outputs.cache-hit != 'true'
+        run: node tools/fetch-chrome.js
+      - name: Build workspace
+        run: cargo build --workspace
+      - name: Core tests
+        run: cargo test --workspace
+      - name: Detector battery (real Chrome)
+        # detector-run.js drives a real Chrome via CDP. The 10s detector
+        # CSS/layout asserts need a headed-ish viewport, so this runs on Windows
+        # where the suite was written and verified; bin/ has the pinned engine.
+        if: runner.os == 'Windows'
+        run: node tools/detector-run.js
+      - name: Live privacy check (real Chrome)
+        # live-check.js launches the engine through the real product path and
+        # asserts the IPv6 leak fix, mediaDevices/speech/doNotTrack/pdfViewer,
+        # Accept-Language and geolocation probes.
+        if: runner.os == 'Windows'
+        run: node tools/live-check.js

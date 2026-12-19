@@ -1,0 +1,12 @@
+/target
+/.data
+/.build-tmp
+/.cargo
+/.home
+/.rustup
+/rustup
+/bin
+/polza-media
+*.zip
+/dist
+/crates/gui/gen
