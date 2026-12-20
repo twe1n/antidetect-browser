@@ -102,6 +102,7 @@
   .ic-refresh{--ic:url(icons/refresh.svg)}
   .ic-chevron{--ic:url(icons/chevron.svg)}
   .ic-dots{--ic:url(icons/dots.svg)}
+  .ic-clock{--ic:url(icons/clock.svg)}
   .ic-check{--ic:url(icons/check.svg)}
   .flag{display:inline-block;width:18px;height:13px;flex:none;border-radius:2px;object-fit:cover;vertical-align:-2px;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
   .flag-lg{width:22px;height:16px;border-radius:3px}
@@ -284,8 +285,9 @@
     *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
   }
   .table-wrap{margin:12px 14px 0;background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--r-lg);box-shadow:var(--shadow-sm),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);overflow-x:auto;overflow-y:hidden;display:flex;flex-direction:column;flex:1;min-height:0}
-  .tr{min-width:860px}
-  .tr{display:grid;grid-template-columns:32px 1.6fr .9fr 1.2fr 1fr 104px 124px;align-items:center;gap:12px;padding:0 18px}
+  .tr{display:grid;align-items:center;gap:12px;padding:0 18px}
+  #page-profiles .tr{grid-template-columns:24px minmax(0,1.5fr) 156px minmax(0,.9fr) minmax(0,.55fr) minmax(0,1.65fr) 62px 30px;gap:10px;padding:0 16px;min-width:920px}
+  #page-proxies .tr{grid-template-columns:24px minmax(0,2.2fr) 208px 62px 60px minmax(0,1fr) 56px minmax(0,.82fr) minmax(0,.82fr);gap:10px;padding:0 16px;min-width:930px}
   .thead{height:42px;border-bottom:1px solid var(--line);background:var(--glass-soft);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;flex:none}
   .tbody{overflow:auto;flex:1}
   .row{height:68px;border-bottom:1px solid var(--line);transition:background .12s;box-sizing:border-box;position:relative}
@@ -319,6 +321,50 @@
   .row:hover .actions .icon.quiet,.row:focus-within .actions .icon.quiet{opacity:1}
   .actions .icon.danger{opacity:.35}
   .row:hover .actions .icon.danger,.row:focus-within .actions .icon.danger{opacity:1}
+  /* profiles + proxies list structure */
+  .pname{display:flex;align-items:center;gap:6px;min-width:0}
+  .pname>i.ic{width:15px;height:15px;color:var(--accent);opacity:.9}
+  .pname .pdots{width:26px;height:26px;border-radius:8px;flex:none;color:var(--muted);opacity:.7}
+  .pname .pdots .ic{width:15px;height:15px;transform:rotate(90deg)}
+  .pname .nm{font-weight:620;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.005em;min-width:0}
+  .pstatus{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+  .pstatus .btn.pstart{height:28px;padding:0 10px;gap:5px;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--green);border-color:rgba(14,159,118,.34);background:var(--green-soft);box-shadow:none}
+  .pstatus .btn.pstart:hover{background:var(--green);color:#fff;border-color:transparent}
+  .pstatus .btn.pstart.stop{color:var(--red);border-color:rgba(214,58,76,.34);background:var(--red-soft)}
+  .pstatus .btn.pstart.stop:hover{background:var(--red);color:#fff;border-color:transparent}
+  .pstatus .btn.pstart .ic{width:11px;height:11px}
+  .pill.new{background:var(--glass-strong);color:var(--accent);border-color:var(--accent-line)}
+  .pill.new .dot{background:var(--accent)}
+  .pnotes{min-width:0;display:flex;align-items:center}
+  .note-box{display:block;max-width:100%;min-width:0;padding:6px 10px;border-radius:9px;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-size:12px;font-weight:550;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p-empty{color:var(--faint);font-size:12px}
+  .pproxy{display:grid;grid-template-columns:14px minmax(0,1fr);column-gap:6px;row-gap:2px;align-items:start;min-width:0;font-size:11px;line-height:1.3;color:var(--muted)}
+  .pproxy .pico{grid-row:1 / span 2;display:grid;place-items:center;height:15px;color:var(--green)}
+  .pproxy .pico .ic{width:13px;height:13px}
+  .pproxy .purl{font-family:var(--mono);font-size:10.5px;line-height:1.35;color:var(--ink);opacity:.86;word-break:break-all;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .pproxy .pexit{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono);font-size:10.5px}
+  .pproxy .pexit .flag{width:16px;height:11px;flex:none;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+  .access-t{font-size:12px;color:var(--muted);border-bottom:1px dashed var(--line-strong);padding-bottom:1px;cursor:pointer}
+  .pgear{width:28px;height:28px;border-radius:9px;margin-left:auto;color:var(--muted)}
+  .pgear .ic{width:15px;height:15px}
+  .prow-name{min-width:0;display:flex;align-items:center}
+  .plink{font-family:var(--mono);font-size:11px;line-height:1.35;font-weight:550;color:var(--accent);text-align:left;padding:0;white-space:normal;word-break:break-all;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;max-width:100%}
+  .plink:hover{text-decoration:underline}
+  .pstat{display:flex;align-items:center;gap:10px;min-width:0}
+  .pbadge{display:inline-flex;align-items:center;justify-content:center;min-width:62px;padding:4px 8px;font-size:10.5px;letter-spacing:.05em;font-weight:700;flex:none;background:transparent;border-radius:7px}
+  .pbadge.act{color:var(--green);border-color:rgba(14,159,118,.45)}
+  .pbadge.err{color:var(--red);border-color:rgba(214,58,76,.5)}
+  .pbadge.unk{color:var(--muted);border-color:var(--line-strong)}
+  .pinfo{display:grid;gap:1px;min-width:0;font-size:11px;line-height:1.3;color:var(--muted)}
+  .pinfo .pline{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pinfo .ic{width:11px;height:11px;flex:none;opacity:.8}
+  .pinfo .flag{width:16px;height:11px;flex:none;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+  .pcount{color:var(--accent);font-weight:650;font-size:12px;padding:2px 0;border-radius:6px}
+  .pcount:hover{text-decoration:underline}
+  .ptype{color:var(--accent);background:transparent;border-color:var(--accent-line);font-family:var(--mono);font-size:10px;letter-spacing:.05em}
+  .p-actions{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;gap:2px;padding:2px;border-radius:12px;background:var(--glass-strong);border:1px solid var(--glass-border);box-shadow:var(--shadow-sm);backdrop-filter:blur(18px);opacity:0;pointer-events:none;transition:opacity .12s}
+  #prows .row:hover .p-actions,#prows .row:focus-within .p-actions{opacity:1;pointer-events:auto}
+  .p-actions .icon{width:30px;height:30px;border-radius:9px}
   .empty{display:grid;place-items:center;gap:10px;padding:80px 20px;color:var(--muted);text-align:center;font-size:13px}
   .empty .big{width:56px;height:56px;border-radius:16px;background:var(--accent-soft);border:1px solid var(--accent-line);display:grid;place-items:center}
   .empty .big .ic{width:26px;height:26px;color:var(--accent)}
@@ -545,7 +591,7 @@
   .tile-actions{display:none;gap:8px}
   .tile-actions.on{display:flex}
   .status-note{display:block;width:100%}
-  .skeleton{height:68px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,transparent 0%,var(--glass-strong) 50%,transparent 100%);background-size:200% 100%;animation:skel 1.1s infinite;display:grid;grid-template-columns:32px 1.6fr .9fr 1.2fr 1fr 104px 124px;gap:12px;padding:0 18px;align-items:center}
+  .skeleton{height:68px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,transparent 0%,var(--glass-strong) 50%,transparent 100%);background-size:200% 100%;animation:skel 1.1s infinite;display:grid;grid-template-columns:24px minmax(0,1.35fr) 156px minmax(0,1.05fr) minmax(0,.75fr) minmax(0,1.7fr) 62px 30px;gap:10px;padding:0 16px;align-items:center;min-width:920px}
   .skeleton i{height:11px;border-radius:5px;background:var(--line-strong);display:block}
   @keyframes skel{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
@@ -661,7 +707,7 @@
       </div>
       <div class="table-wrap">
         <div class="tr thead">
-          <span><input type="checkbox" id="sel-all" aria-label="Select all visible profiles"></span><span class="sh" data-sort="name">Profile</span><span class="sh" data-sort="group">Group</span><span>Tags</span><span class="sh" data-sort="proxy">Proxy</span><span class="sh" data-sort="status">Status</span><span style="text-align:right">Actions</span>
+          <span><input type="checkbox" id="sel-all" aria-label="Select all visible profiles"></span><span class="sh" data-sort="name">Name</span><span class="sh" data-sort="status">Status</span><span>Notes</span><span>Tags</span><span class="sh" data-sort="proxy">Proxy</span><span>Access</span><button class="icon quiet pgear" id="prof-gear" title="Settings" aria-label="Settings"><i class="ic ic-sliders"></i></button>
         </div>
         <div class="tbody" id="rows"></div>
       </div>
@@ -677,8 +723,8 @@
       </div>
       <div class="stats" id="px-stats"></div>
       <div class="table-wrap">
-        <div class="tr thead" style="grid-template-columns:1fr 1.2fr 1fr 90px 1.3fr 120px">
-          <span>Label</span><span>Address</span><span>Group</span><span>Latency</span><span>Exit / status</span><span style="text-align:right">Actions</span>
+        <div class="tr thead">
+          <span><input type="checkbox" id="psel-all" aria-label="Select all proxies"></span><span>Name</span><span>Status</span><span>Profiles</span><span>Type</span><span>Host</span><span>Port</span><span>Login</span><span>Password</span>
         </div>
         <div class="tbody" id="prows"></div>
       </div>
@@ -785,6 +831,7 @@
             <button class="btn" id="s-export">Export bundle…</button>
             <button class="btn" id="s-import">Import bundle…</button>
             <button class="btn" id="s-import-csv">Import CSV/JSON…</button>
+            <button class="btn" id="s-import-dolphin">Import Dolphin profile…</button>
           </div>
           <div class="inline" style="gap:10px;flex-wrap:wrap">
             <button class="btn" id="s-backup">Backup all data…</button>
@@ -970,7 +1017,7 @@ const $ = (id) => document.getElementById(id);
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const S = { profiles: [], live: [], launching: [], proxies: [], settings: {}, audit: [], engine: {}, selected: null, tab: "overview", page: "profiles", filter: "all", q: "", sel: new Set(), apiStarted: false, settingsDirty: false, presets: null, engineUpdating: false, engineHasUpdate: null, engineChecked: false,
+const S = { profiles: [], live: [], launching: [], proxies: [], settings: {}, audit: [], engine: {}, selected: null, tab: "overview", page: "profiles", filter: "all", q: "", sel: new Set(), psel: new Set(), apiStarted: false, settingsDirty: false, presets: null, engineUpdating: false, engineHasUpdate: null, engineChecked: false,
   version: "", appUpdate: { state: "idle", latest: null, current: "", checked: false, dismissed: false, error: "", installed: "", notes: "" } };
 
 /* ---------------- sidebar collapse ---------------- */
@@ -1059,11 +1106,34 @@ const isLaunching = (id) => S.launching.includes(id);
 const byId = (id) => S.profiles.find(p => p.id === id);
 const cc = (c) => { const v = String(c || "").trim().toUpperCase(); return /^[A-Z]{2}$/.test(v) ? v.toLowerCase() : ""; };
 const flag = (c, cls) => { const k = cc(c); return k ? `<img class="flag${cls ? " " + cls : ""}" src="flags/${k}.svg" alt="${k.toUpperCase()}" title="${k.toUpperCase()}">` : ""; };
-const proxyCountry = (p) => { const x = p.proxy_id && S.proxies.find(y => y.id === p.proxy_id); return x && x.check ? x.check.country : ""; };
-const proxyLabel = (p) => {
-  if (p.proxy_id) { const x = S.proxies.find(y => y.id === p.proxy_id); return x ? (x.label || `${x.host}:${x.port}`) : "missing proxy"; }
-  return p.proxy ? p.proxy.url.replace(/:[^:@]+@/, ":***@") : "Direct";
+const proxyUrl = (x) => (x.scheme || "http") + "://" + (x.user ? x.user + ":" + (x.pass || "****") + "@" : "") + x.host + ":" + x.port;
+const proxyInfo = (p) => {
+  if (p.proxy_id) {
+    const x = S.proxies.find(y => y.id === p.proxy_id);
+    if (!x) return { url: "missing proxy", ip: "", country: "", host: "", port: "", user: "" };
+    const c = x.check || {};
+    const ok = c.status === "ok";
+    return { url: proxyUrl(x), ip: ok ? (c.ip || "") : "", country: ok ? (c.country || "") : "", host: x.host, port: x.port, user: x.user || "" };
+  }
+  if (p.proxy && p.proxy.url) {
+    const m = /^(\w+:\/\/)?(?:([^:@\/]+)(?::[^@\/]*)?@)?([^:@\/]+):(\d+)$/.exec(p.proxy.url);
+    return { url: m ? (m[1] || "http://") + (m[2] ? m[2] + ":****@" : "") + m[4] + ":" + m[5] : p.proxy.url.replace(/:[^:@]+@/, ":***@"), ip: "", country: "", host: m ? m[4] : "", port: m ? m[5] : "", user: m ? (m[2] || "") : "" };
+  }
+  return { url: "Direct", ip: "", country: "", host: "", port: "", user: "" };
 };
+// ponytail: "READY" = a launch event exists in the 200-event audit feed; older launches fall back to "NEW". Add a persistent last_launched_at on Profile if libraries exceed 200 launches.
+const hasLaunched = (p) => (S.audit || []).some(e => e.profile === p.id && e.kind === "launch" && (e.status || "ok") === "ok");
+function ago(ts) {
+  const n = Number(ts); if (!n) return "just now";
+  const s = Math.max(0, Math.floor(Date.now() / 1000 - n));
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  if (m < 60) return m === 1 ? "1 minute ago" : m + " minutes ago";
+  if (h < 24) return h === 1 ? "1 hour ago" : h + " hours ago";
+  if (d < 365) return d === 1 ? "1 day ago" : d + " days ago";
+  const y = Math.floor(d / 365);
+  return y === 1 ? "1 year ago" : y + " years ago";
+}
 
 function toast(msg, bad) {
   const t = $("toast");
@@ -1381,8 +1451,8 @@ function sortProfiles(list) {
   const { key, dir } = S.sort || { key: "name", dir: 1 };
   const val = (p) => key === "name" ? (p.name || "").toLowerCase()
     : key === "group" ? (p.group || "").toLowerCase()
-    : key === "proxy" ? proxyLabel(p).toLowerCase()
-    : key === "status" ? (isLive(p.id) ? 0 : isLaunching(p.id) ? 1 : 2)
+    : key === "proxy" ? proxyInfo(p).url.toLowerCase()
+    : key === "status" ? (isLive(p.id) ? 0 : isLaunching(p.id) ? 1 : hasLaunched(p) ? 2 : 3)
     : key === "updated" ? String(p.updated_at || "") : "";
   return list.slice().sort((a, b) => {
     const x = val(a), y = val(b);
@@ -1393,7 +1463,7 @@ function sortProfiles(list) {
 
 function visible() {
   const q = S.q.trim().toLowerCase();
-  const match = (p) => !q || [p.name, p.id, p.group, (p.tags || []).join(" "), proxyLabel(p), p.note || ""].join(" ").toLowerCase().includes(q);
+  const match = (p) => { const px = proxyInfo(p); return !q || [p.name, p.id, p.group, (p.tags || []).join(" "), px.url, px.ip, px.country, p.note || ""].join(" ").toLowerCase().includes(q); };
   if (S.filter === "notes") return S.profiles.filter(p => (p.note || "").trim() && match(p));
   return sortProfiles(S.profiles.filter(p => {
     if (S.filter === "live" && !isLive(p.id)) return false;
@@ -1404,25 +1474,26 @@ function visible() {
 }
 
 function rowHtml(p) {
-  const live = isLive(p.id), launching = isLaunching(p.id);
-  const st = live ? "live" : launching ? "launching" : "ready";
-  const label = live ? "Live" : launching ? "Starting" : "Ready";
+  const live = isLive(p.id), launching = isLaunching(p.id), seen = hasLaunched(p);
+  const status = live ? "ACTIVE" : launching ? "STARTING" : seen ? "READY" : "NEW";
+  const pillCls = live ? "live" : launching ? "launching" : seen ? "ready" : "new";
+  const px = proxyInfo(p);
+  const note = (p.note || "").trim();
+  const tags = (p.tags || []).slice(0, 2).map(t => `<span class="tag">${esc(t)}</span>`).join("") || `<span class="p-empty">tags</span>`;
   const tip = live ? ` title="${esc(liveTip(live))}"` : "";
+  const startBtn = live
+    ? `<button class="btn pstart stop" data-act="stop" title="Stop this browser"><i class="ic ic-stop"></i>STOP</button>`
+    : `<button class="btn pstart" data-act="launch" title="Launch" ${launching ? "disabled" : ""}><i class="ic ic-play"></i>START</button>`;
+  const exit = px.country || px.ip ? `<span class="pexit">${flag(px.country)}<span>${esc(px.ip || "—")}</span></span>` : "";
   return `<div class="tr row${p.id === S.selected ? " on" : ""}" data-id="${esc(p.id)}">
     <span><input type="checkbox" data-sel="${esc(p.id)}" aria-label="Select ${esc(p.name || p.id)}" ${S.sel.has(p.id) ? "checked" : ""}></span>
-    <div class="who"><div class="ava" style="background:${grad(p.id)}">${esc((p.name || p.id)[0].toUpperCase())}</div>
-      <div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="sub">${p.note ? `<span class="note-t" title="${esc(p.note)}">${esc(p.note)}</span> · ` : ""}${esc(p.id)}</div></div></div>
-    <span class="cell">${p.group ? `<span class="tag a">${esc(p.group)}</span>` : "<span style='color:#c3cbd8'>—</span>"}</span>
-    <span class="tags">${(p.tags || []).slice(0, 2).map(t => `<span class="tag">${esc(t)}</span>`).join("") || "<span class='cell' style='color:#c3cbd8'>—</span>"}</span>
-    <span class="cell mono prox" title="${esc(proxyLabel(p))}">${flag(proxyCountry(p))}<span class="pl">${esc(proxyLabel(p))}</span></span>
-    <span><span class="pill ${st}"${tip}><span class="dot"></span>${label}</span></span>
-    <span class="actions">
-      ${live
-        ? `<button class="icon stop" data-act="stop" title="Stop this browser"><i class="ic ic-stop"></i></button>`
-        : `<button class="icon play" data-act="launch" title="Launch" ${launching ? "disabled" : ""}><i class="ic ic-play"></i></button>`}
-      <button class="icon quiet" data-act="fp" title="Fingerprint for this profile"><i class="ic ic-fingerprint"></i></button>
-      <button class="icon danger" data-act="del" title="Delete"><i class="ic ic-trash"></i></button>
-    </span></div>`;
+    <div class="pname"><i class="ic ic-browser"></i><i class="ic ic-globe"></i><button class="icon quiet pdots" data-act="menu" title="More actions" aria-label="More actions"><i class="ic ic-dots"></i></button><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span></div>
+    <div class="pstatus">${startBtn}<span class="pill ${pillCls}"${tip}><span class="dot"></span>${status}</span></div>
+    <div class="pnotes">${note ? `<span class="note-box" title="${esc(note)}">${esc(note)}</span>` : `<span class="p-empty">—</span>`}</div>
+    <span class="tags">${tags}</span>
+    <div class="pproxy"><span class="pico"><i class="ic ic-refresh"></i></span><span class="purl" title="${esc(px.user ? px.host + " · " + px.user : px.url)}">${esc(px.url)}</span>${exit}</div>
+    <span class="access-t" title="Profile details">access</span>
+    <span></span></div>`;
 }
 
 function wireRows(rows) {
@@ -1444,6 +1515,7 @@ function wireRows(rows) {
     });
     el.querySelectorAll("[data-act]").forEach(b => b.onclick = (e) => {
       e.stopPropagation();
+      if (b.dataset.act === "menu") { const r = b.getBoundingClientRect(); openMenu(r.left, r.bottom + 4, id); return; }
       if (b.dataset.act === "launch") doLaunch(id);
       if (b.dataset.act === "stop") doStop(id);
       if (b.dataset.act === "fp") { openDrawer(id); setTab("fingerprint"); doFingerprint(); }
@@ -1510,7 +1582,7 @@ function renderProfiles() {
   rows.onscroll = () => paintWindow(false);
   if (!S.loaded) {
     rows.innerHTML = Array.from({ length: 8 }, () =>
-      `<div class="skeleton"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>`).join("");
+      `<div class="skeleton"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>`).join("");
     return;
   }
   if (!shown.length) {
@@ -1943,29 +2015,44 @@ function renderTab() {
 }
 
 /* ---------------- proxies ---------------- */
+const proxyProfileCount = (id) => S.profiles.filter(p => p.proxy_id === id).length;
+function proxyBadge(c) {
+  if (c.status === "ok") return ["ACTIVE", "act"];
+  if (c.status && c.status !== "unknown") return ["ERROR", "err"];
+  return ["UNCHECKED", "unk"];
+}
+function syncProxySel() {
+  const box = $("psel-all");
+  if (box) box.checked = !!S.proxies.length && S.proxies.every(x => S.psel.has(x.id));
+}
 function renderProxies() {
   const rows = $("prows");
   if (!S.proxies.length) {
     rows.innerHTML = `<div class="empty"><div class="big"><i class="ic ic-globe"></i></div>
       <div><b>No proxies yet</b><div style="font-size:12.5px;margin-top:2px">Add one and it is checked against its real exit IP.</div></div></div>`;
+    syncProxySel();
     return;
   }
   rows.innerHTML = S.proxies.map(x => {
     const c = x.check || {};
-    const badge = !c.status || c.status === "unknown"
-      ? `<span class="tag">unchecked</span>`
-      : c.status === "ok" ? `<span class="tag g">ok</span>` : `<span class="tag r">fail</span>`;
-    const exit = c.status === "ok"
-      ? `${esc(c.ip || "?")} ${c.country ? `<span class="prox">${flag(c.country, "flag-lg")}<span class="tag">${esc(c.country)}</span></span>` : ""} ${c.city ? esc(c.city) : ""}`
-      : `<span style="color:#d1364b">${esc(c.error || "not checked")}</span>`;
-    return `<div class="tr row" data-pid="${esc(x.id)}" style="grid-template-columns:1fr 1.2fr 1fr 90px 1.3fr 120px">
-      <div style="min-width:0"><div class="nm" style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis">${esc(x.label || x.host)}</div>
-        <div class="sub" style="font-size:11px;color:var(--muted)">${esc(x.scheme)} · ${x.user ? "auth" : "no auth"}</div></div>
-      <span class="cell mono">${esc(x.host)}:${x.port}</span>
-      <span class="cell">${x.group ? `<span class="tag a">${esc(x.group)}</span>` : "—"}</span>
-      <span class="cell mono">${c.latency_ms ? c.latency_ms + " ms" : "—"}</span>
-      <span class="cell" style="font-size:12px">${badge} ${exit}</span>
-      <span class="actions">
+    const ok = c.status === "ok";
+    const [label, cls] = proxyBadge(c);
+    const info = ok ? `<div class="pinfo">
+      <span class="pline" title="${esc(c.at ? when(c.at) : "")}"><i class="ic ic-clock"></i>${esc(ago(c.at))}</span>
+      <span class="pline">${flag(c.country)}<span>${esc(c.ip || c.country || "?")}</span></span>
+      <span class="pline"><i class="ic ic-clock"></i>${esc(c.timezone || c.city || c.country || "—")}</span></div>` : "";
+    const tip = ok ? (c.latency_ms ? `${c.latency_ms} ms` : "") : (c.error || "");
+    return `<div class="tr row" data-pid="${esc(x.id)}">
+      <span><input type="checkbox" data-psel="${esc(x.id)}" aria-label="Select ${esc(x.label || x.host)}" ${S.psel.has(x.id) ? "checked" : ""}></span>
+      <div class="prow-name"><button class="plink" data-pact="edit" title="${esc(proxyUrl(x))}">${esc(proxyUrl(x))}</button></div>
+      <div class="pstat"><span class="tag pbadge ${cls}"${tip ? ` title="${esc(tip)}"` : ""}>${label}</span>${info}</div>
+      <span><button class="pcount" data-pact="profiles" title="Show profiles using this proxy">${proxyProfileCount(x.id)}</button></span>
+      <span><span class="tag ptype">${esc(String(x.scheme || "http").toUpperCase())}</span></span>
+      <span class="cell mono">${esc(x.host)}</span>
+      <span class="cell mono">${esc(String(x.port))}</span>
+      <span class="cell mono" title="${esc(x.user || "")}">${x.user ? esc(x.user) : "—"}</span>
+      <span class="cell mono">${x.pass ? esc(x.pass) : "—"}</span>
+      <span class="p-actions">
         <button class="icon" data-pact="check" title="Check exit IP"><i class="ic ic-check"></i></button>
         <button class="icon" data-pact="edit" title="Edit"><i class="ic ic-pencil"></i></button>
         <button class="icon danger" data-pact="del" title="Delete"><i class="ic ic-trash"></i></button>
@@ -1973,6 +2060,12 @@ function renderProxies() {
   }).join("");
   rows.querySelectorAll("[data-pid]").forEach(el => {
     const id = el.dataset.pid;
+    const box = el.querySelector("[data-psel]");
+    if (box) box.onclick = (e) => {
+      e.stopPropagation();
+      if (box.checked) S.psel.add(id); else S.psel.delete(id);
+      syncProxySel();
+    };
     el.querySelectorAll("[data-pact]").forEach(b => b.onclick = async (e) => {
       e.stopPropagation();
       const act = b.dataset.pact;
@@ -1983,6 +2076,10 @@ function renderProxies() {
         await load();
       }
       if (act === "del") askDeleteProxy(id);
+      if (act === "profiles") {
+        const x = S.proxies.find(v => v.id === id); if (!x) return;
+        S.filter = "all"; S.q = `${x.host}:${x.port}`; $("q").value = S.q; go("profiles"); renderProfiles();
+      }
       if (act === "edit") {
         const x = S.proxies.find(v => v.id === id); if (!x) return;
         // Never put the stored password in the DOM: the backend keeps the old
@@ -1994,6 +2091,7 @@ function renderProxies() {
       }
     });
   });
+  syncProxySel();
 }
 
 /* ---------------- activity ---------------- */
@@ -2180,6 +2278,15 @@ $("s-import").onclick = async () => {
   } catch (e) { toast(String(e), true); }
 };
 
+$("s-import-dolphin").onclick = async () => {
+  try {
+    const path = await invoke("pick_file", { title: "Import Dolphin profile", filter: "Dolphin archive" });
+    if (!path) return;
+    const r = await invoke("import_dolphin", { path });
+    toast(`Imported ${r.name}: ${r.cookies} cookies, ${r.extensions} extensions` + (r.warnings.length ? `; ${r.warnings[0]}` : ""));
+    await load(); openDrawer(r.profile);
+  } catch (e) { toast(String(e), true); }
+};
 $("s-backup").onclick = async () => {
   try {
     const path = await invoke("save_file_dialog", { title: "Backup all data", name: "antidetect-backup.json" });
@@ -2610,6 +2717,12 @@ $("m-close").onclick = closeModal; $("m-cancel").onclick = closeModal; $("m-crea
 $("f-name").onkeydown = (e) => { if (e.key === "Enter") createProfile(); };
 $("p-new").onclick = () => { editingProxy = null; $("p-input").value = ""; $("p-label").value = ""; $("p-group").value = ""; $("p-scheme").value = ""; openPModal(null); };
 $("p-close").onclick = closeModal; $("p-cancel").onclick = closeModal; $("p-add").onclick = submitProxy;
+$("psel-all").onclick = (e) => {
+  const on = e.target.checked;
+  S.proxies.forEach(x => on ? S.psel.add(x.id) : S.psel.delete(x.id));
+  renderProxies();
+};
+$("prof-gear").onclick = () => go("settings");
 $("p-check-all").onclick = async (e) => {
   const btn = e.currentTarget; btn.disabled = true; btn.innerHTML = spin + "Checking…";
   try { const res = await invoke("check_all_proxies"); const ok = res.filter(c => c.status === "ok").length; toast(`${ok}/${res.length} proxies reachable`, ok !== res.length); }

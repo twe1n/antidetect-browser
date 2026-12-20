@@ -11,6 +11,7 @@ pub mod cdp;
 pub mod devices;
 pub mod doctor;
 pub mod dolphin;
+pub mod dolphin_import;
 pub mod engine_updater;
 pub mod extensions;
 pub mod fingerprint;

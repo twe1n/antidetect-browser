@@ -49,6 +49,7 @@ Commands:
   ws <id>                             print the CDP WebSocket of a running profile (Puppeteer/Selenium)
   export <file> [--secrets]           export profiles/proxies as a portable bundle (credentials stripped unless --secrets)
   import-bundle <file>                import a portable bundle (existing ids are kept)
+  import-dolphin <path>               import a real Dolphin profile (.datadir.zip, extracted folder or user-data dir)
   backup <file>                       write a JSON backup of profiles/proxies/templates/schedule/settings
   backup --verify <file>              validate a backup (structure, versions, conflicts) without writing
   restore <file> [--overwrite]        restore a backup (existing profiles kept unless --overwrite)
@@ -540,6 +541,11 @@ fn run(args: &[String]) -> Result<(), String> {
             let out = antidetect_core::bundle::export(&root, Some(std::path::PathBuf::from(path)), secrets)?;
             antidetect_core::audit::record(&root, "export", "", "ok", &out);
             println!("{out}");
+        }
+        "import-dolphin" => {
+            let path = args.get(1).ok_or("import-dolphin needs a .datadir.zip, profile folder or user-data folder")?;
+            let r = antidetect_core::dolphin_import::import_path(&root, std::path::Path::new(path))?;
+            println!("{}", serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?);
         }
         "import-bundle" => {
             let path = args.get(1).ok_or("import-bundle needs a file path")?;

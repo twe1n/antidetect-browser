@@ -556,6 +556,13 @@ fn import_bundle(app: State<'_, App>, path: String) -> Result<Value, String> {
     Ok(r)
 }
 
+/// Import a real Dolphin Anty profile from its local `.datadir.zip`, its
+/// profile folder, or an extracted user-data folder.
+#[tauri::command]
+fn import_dolphin(app: State<'_, App>, path: String) -> Result<Value, String> {
+    antidetect_core::dolphin_import::import_path(&app.root, std::path::Path::new(&path))
+}
+
 /// Full data-root backup (profiles, proxies, templates, schedule, settings) to
 /// one JSON file. Browser data (cookies/storage) is not included — it is sealed
 /// per profile by `vault` and stays with the profile folder.
@@ -940,8 +947,10 @@ async fn pick_folder(title: Option<String>) -> Option<String> {
 #[tauri::command]
 async fn pick_file(title: Option<String>, filter: Option<String>) -> Option<String> {
     let mut d = rfd::FileDialog::new().set_title(title.unwrap_or_else(|| "Choose a file".into()));
-    if let Some(name) = filter {
-        d = d.add_filter(name, &["json", "txt"]);
+    match filter.as_deref() {
+        Some("Dolphin archive") => d = d.add_filter("Dolphin archive", &["zip"]),
+        Some(name) => d = d.add_filter(name, &["json", "txt"]),
+        None => {}
     }
     d.pick_file().map(|p| p.display().to_string())
 }
@@ -1451,6 +1460,10 @@ async fn api_route(
             let r = antidetect_core::bundle::import(root, std::path::Path::new(path))?;
             audit::record(root, "import", "", "ok", &format!("{} added, {} skipped", r["added"], r["skipped"]));
             Ok(r)
+        }
+        ("POST", "import-dolphin", 1) => {
+            let path = body.get("path").and_then(Value::as_str).ok_or("body needs {path}")?;
+            antidetect_core::dolphin_import::import_path(root, std::path::Path::new(path))
         }
         ("POST", "backup", 1) => {
             let path = match body.get("path").and_then(Value::as_str) {
@@ -2191,6 +2204,7 @@ fn main() {
             remove_profiles,
             export_bundle,
             import_bundle,
+            import_dolphin,
             backup_data,
             restore_data,
             import_profiles,

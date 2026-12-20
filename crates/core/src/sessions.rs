@@ -381,7 +381,12 @@ pub const MAX_COOKIE_EXPORT: usize = 50_000;
 pub async fn export_cookies(port: u16) -> Result<(Value, bool), String> {
     let ws = wait_for_browser(port, 5_000).await?;
     let mut cdp = Cdp::connect(&ws).await?;
-    let r = cdp.call(None, "Network.getAllCookies", json!({})).await?;
+    // Storage.getCookies is the browser-level API that survives in current
+    // Chrome builds; Network.getAllCookies stays as the fallback for older ones.
+    let r = match cdp.call(None, "Storage.getCookies", json!({})).await {
+        Ok(r) => r,
+        Err(_) => cdp.call(None, "Network.getAllCookies", json!({})).await?,
+    };
     let mut cookies = r.get("cookies").cloned().unwrap_or_else(|| json!([]));
     let mut truncated = false;
     if let Some(arr) = cookies.as_array_mut() {
@@ -419,6 +424,9 @@ pub fn normalize_cookie(c: &Value, now_secs: f64) -> Option<Value> {
     if let Some(b) = o.get("secure").and_then(Value::as_bool) { clean.insert("secure".into(), json!(b)); }
     let ss = o.get("sameSite").or_else(|| o.get("same_site")).and_then(Value::as_str).map(|s| s.to_ascii_lowercase());
     if let Some(ss) = ss { let v = match ss.as_str() { "strict" | "lax" | "none" | "no_restriction" | "unspecified" => ss.clone(), _ => "lax".into() }; clean.insert("sameSite".into(), json!(match v.as_str() { "strict" => "Strict", "none" | "no_restriction" | "unspecified" => "None", _ => "Lax" })); }
+    if let Some(site) = o.get("topLevelSite").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+        clean.insert("partitionKey".into(), json!({"topLevelSite": site, "hasCrossSiteAncestor": o.get("hasCrossSiteAncestor").and_then(Value::as_bool).unwrap_or(false)}));
+    }
     Some(Value::Object(clean))
 }
 
@@ -427,8 +435,8 @@ pub async fn import_cookies(port: u16, cookies: &[Value]) -> Result<usize, Strin
     let mut ready: Vec<Value> = Vec::new();
     for c in cookies {
         if let Some(clean) = normalize_cookie(c, now) {
-            // Deduplicate name+domain+path so pasting the same jar twice is harmless.
-            let key = |v: &Value| (v["name"].as_str().unwrap_or("").to_string(), v.get("domain").or_else(|| v.get("url")).and_then(Value::as_str).unwrap_or("").to_string(), v["path"].as_str().unwrap_or("/").to_string());
+            // Deduplicate name+domain+path+partition so pasting the same jar twice is harmless.
+            let key = |v: &Value| (v["name"].as_str().unwrap_or("").to_string(), v.get("domain").or_else(|| v.get("url")).and_then(Value::as_str).unwrap_or("").to_string(), v["path"].as_str().unwrap_or("/").to_string(), v.pointer("/partitionKey/topLevelSite").and_then(Value::as_str).unwrap_or("").to_string());
             let k = key(&clean);
             if let Some(slot) = ready.iter_mut().find(|x| key(x) == k) { *slot = clean; } else { ready.push(clean); }
         }
