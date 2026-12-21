@@ -22,10 +22,18 @@ pub fn is_encrypted(value: &str) -> bool {
     value.starts_with(PREFIX)
 }
 
-/// Encrypt for storage. Empty and already-encrypted values pass through, so a
+/// True only when `value` is a ciphertext this service can actually open. The
+/// marker alone is not proof: a real TOTP secret or token may start with
+/// `enc:v1:`. Treating that as stored ciphertext skipped encryption and the
+/// next decrypt emptied it.
+fn is_sealed(value: &str) -> bool {
+    value.strip_prefix(PREFIX).and_then(b64_decode).and_then(|c| imp::unprotect(&c)).is_some()
+}
+
+/// Encrypt for storage. Empty and already-sealed values pass through, so a
 /// double save cannot double-wrap.
 pub fn encrypt(plain: &str) -> String {
-    if plain.is_empty() || is_encrypted(plain) {
+    if plain.is_empty() || is_sealed(plain) {
         return plain.to_string();
     }
     match imp::protect(plain.as_bytes()) {
@@ -225,6 +233,16 @@ mod tests {
         // Already-encrypted input is not wrapped twice.
         assert_eq!(encrypt(&stored), stored);
         assert_eq!(encrypt(""), "");
+    }
+
+    #[test]
+    fn plaintext_with_the_marker_prefix_still_roundtrips() {
+        let plain = "enc:v1:JBSWY3DPEHPK3PXP";
+        let stored = encrypt(plain);
+        if supported() {
+            assert_ne!(stored, plain, "marker-looking plaintext was not encrypted");
+        }
+        assert_eq!(decrypt(&stored), plain);
     }
 
     /// Files written before this module existed hold plaintext; they must load

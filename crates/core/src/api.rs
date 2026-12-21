@@ -26,7 +26,7 @@ fn find_header(head: &str, name: &str) -> Option<String> {
 }
 
 /// `Content-Length` body read, with a hard cap so a bad client can't eat RAM.
-async fn read_body(stream: &mut tokio::net::TcpStream, head: &str) -> Result<String, String> {
+async fn read_body(stream: &mut tokio::net::TcpStream, head: &str, leftover: &[u8]) -> Result<String, String> {
     let len = find_header(head, "content-length")
         .and_then(|v| v.parse::<usize>().ok())
         .unwrap_or(0);
@@ -37,7 +37,13 @@ async fn read_body(stream: &mut tokio::net::TcpStream, head: &str) -> Result<Str
         return Err("body too large".into());
     }
     let mut buf = vec![0u8; len];
-    stream.read_exact(&mut buf).await.map_err(|e| e.to_string())?;
+    // Bytes read past the blank line already belong to the body: clients on
+    // loopback send head and body in one packet, and read_head consumes both.
+    let pre = leftover.len().min(len);
+    buf[..pre].copy_from_slice(&leftover[..pre]);
+    if pre < len {
+        stream.read_exact(&mut buf[pre..]).await.map_err(|e| e.to_string())?;
+    }
     Ok(String::from_utf8_lossy(&buf).into_owned())
 }
 
@@ -107,7 +113,7 @@ where
                 // Bounded read: a slow or stuck client releases the slot after
                 // 10 s, and the head is read until the blank line, not just one
                 // 8 KB chunk (which truncated long headers and split requests).
-                let head = match tokio::time::timeout(
+                let (head, leftover) = match tokio::time::timeout(
                     std::time::Duration::from_secs(10),
                     read_head(&mut stream),
                 )
@@ -167,7 +173,7 @@ where
                     // stalled sender must not pin a connection slot forever.
                     let mut body = match tokio::time::timeout(
                         std::time::Duration::from_secs(10),
-                        read_body(&mut stream, &head),
+                        read_body(&mut stream, &head, &leftover),
                     )
                     .await
                     {
@@ -224,7 +230,7 @@ pub fn token_cell(initial: &str) -> Arc<std::sync::RwLock<String>> {
 
 /// Read the request head up to the blank line, with a hard byte cap. Returns the
 /// decoded head (without trimming anything handlers depend on).
-async fn read_head(stream: &mut tokio::net::TcpStream) -> Result<String, String> {
+async fn read_head(stream: &mut tokio::net::TcpStream) -> Result<(String, Vec<u8>), String> {
     let mut buf = Vec::with_capacity(1024);
     let mut chunk = [0u8; 1024];
     loop {
@@ -233,7 +239,8 @@ async fn read_head(stream: &mut tokio::net::TcpStream) -> Result<String, String>
         // and the read is clamped so a client cannot push past the cap.
         if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
             if pos + 4 <= MAX_HEAD {
-                return Ok(String::from_utf8_lossy(&buf[..pos + 4]).into_owned());
+                let rest = buf[pos + 4..].to_vec();
+                return Ok((String::from_utf8_lossy(&buf[..pos + 4]).into_owned(), rest));
             }
             return Err("request head too large".into());
         }
@@ -449,6 +456,62 @@ mod tests {
         let out = hit(api.port, &huge).await;
         assert!(!out.starts_with("HTTP/1.1 2"), "{out}");
         assert!(out.is_empty() || out.starts_with("HTTP/1.1 431"), "{out}");
+    }
+
+    /// A client that sends head and body in one write (curl, browsers, most
+    /// HTTP libraries on loopback) must get its JSON through, not hang for
+    /// the body timeout because the body was eaten along with the head.
+    #[tokio::test]
+    async fn body_sent_in_the_same_packet_as_the_head_reaches_the_handler() {
+        let mut s = Settings::default();
+        s.api_port = 0;
+        s.api_token = "tok".into();
+        let api = serve(s, token_cell("tok"), |_m, _segs, body| {
+            let seen = body.get("name").cloned().unwrap_or(Value::Null);
+            Box::pin(async move { Ok(json!({ "name": seen })) })
+        })
+        .await
+        .unwrap();
+        let payload = r#"{"name":"loop"}"#;
+        let req = format!(
+            "POST /api/v1/profiles/new HTTP/1.1\r\nHost: x\r\nX-API-Key: tok\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            payload.len(),
+            payload
+        );
+        let mut st = tokio::net::TcpStream::connect(("127.0.0.1", api.port)).await.unwrap();
+        st.write_all(req.as_bytes()).await.unwrap();
+        let mut buf = Vec::new();
+        tokio::time::timeout(std::time::Duration::from_secs(3), st.read_to_end(&mut buf))
+            .await
+            .expect("server answered instead of timing out")
+            .unwrap();
+        let text = String::from_utf8_lossy(&buf);
+        assert!(text.starts_with("HTTP/1.1 200"), "{text}");
+        assert!(text.contains(r#"{"name":"loop"}"#), "{text}");
+    }
+
+    #[tokio::test]
+    async fn body_split_across_writes_after_the_head_is_still_read() {
+        let mut s = Settings::default();
+        s.api_port = 0;
+        s.api_token = "tok".into();
+        let api = serve(s, token_cell("tok"), |_m, _segs, body| {
+            Box::pin(async move { Ok(json!({ "name": body.get("name") })) })
+        })
+        .await
+        .unwrap();
+        let mut st = tokio::net::TcpStream::connect(("127.0.0.1", api.port)).await.unwrap();
+        st.write_all(b"POST /api/v1/x HTTP/1.1\r\nHost: x\r\nX-API-Key: tok\r\nContent-Length: 16\r\nConnection: close\r\n\r\n{\"na").await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+        st.write_all(b"me\":\"split\"}").await.unwrap();
+        let mut buf = Vec::new();
+        tokio::time::timeout(std::time::Duration::from_secs(3), st.read_to_end(&mut buf))
+            .await
+            .expect("server answered instead of timing out")
+            .unwrap();
+        let text = String::from_utf8_lossy(&buf);
+        assert!(text.starts_with("HTTP/1.1 200"), "{text}");
+        assert!(text.contains(r#""name":"split""#), "{text}");
     }
 
     #[test]

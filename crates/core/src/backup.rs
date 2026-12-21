@@ -425,14 +425,17 @@ mod tests {
     fn doctor_fix_removes_only_orphan_dirs() {
         let root = crate::test_dir("doctor-fix");
         let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("profiles").join("orphan")).unwrap();
+        std::fs::create_dir_all(root.join("profiles").join("orphan").join("chrome")).unwrap();
+        // An empty dir is a profile mid-create, not an orphan to delete.
+        std::fs::create_dir_all(root.join("profiles").join("empty")).unwrap();
         let p = crate::profile::Profile::generate("ok", "159.0.0.0");
         crate::store::save(&root, &p).unwrap();
         let d = crate::doctor::check(&root);
-        assert_eq!(d["profiles"]["orphans"].as_array().unwrap().len(), 1);
+        assert_eq!(d["profiles"]["orphans"].as_array().unwrap().len(), 2);
         let removed = crate::doctor::fix_orphans(&root);
         assert_eq!(removed, vec!["orphan".to_string()]);
         assert!(!root.join("profiles").join("orphan").exists());
+        assert!(root.join("profiles").join("empty").exists(), "empty dir may be mid-create");
         assert!(crate::store::load(&root, &p.id).is_ok(), "real profile kept");
         let _ = std::fs::remove_dir_all(&root);
     }

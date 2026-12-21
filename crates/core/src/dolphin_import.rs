@@ -292,8 +292,10 @@ fn import_tree(root: &Path, chrome_src: &Path) -> Result<Value, String> {
     let fallback = chrome_src.file_name().and_then(|s| s.to_str()).unwrap_or("dolphin");
     let fallback = fallback.strip_suffix(".datadir").unwrap_or(fallback);
     let name = profile_name(chrome_src, fallback);
-    let mut p = Profile::generate(&name, &crate::chrome_version_hint(root));
-    p.id = next_id(root, &p.id);
+    let ver = crate::chrome_version_hint(root);
+    let base = Profile::generate(&name, &ver);
+    let id = next_id(root, &base.id);
+    let mut p = if id == base.id { base } else { Profile::generate_with_id(&id, &name, &ver) };
     if let Some((lang, langs)) = language(prefs.as_ref()) {
         p.language = lang;
         p.languages = langs;
@@ -315,7 +317,14 @@ fn import_tree(root: &Path, chrome_src: &Path) -> Result<Value, String> {
     let profile_dir = root.join("profiles").join(&p.id);
     let user_data = p.user_data_dir(&root.to_path_buf());
     if user_data.exists() { return Err(format!("{} already exists", user_data.display())); }
-    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("mkdir {}: {e}", profile_dir.display()))?;
+    // Claim the profile dir atomically: a concurrent import that picked the
+    // same name must lose here rather than interleave its data into ours.
+    std::fs::create_dir_all(root.join("profiles")).map_err(|e| format!("mkdir: {e}"))?;
+    match std::fs::create_dir(&profile_dir) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(format!("{} already exists", profile_dir.display())),
+        Err(e) => return Err(format!("mkdir {}: {e}", profile_dir.display())),
+    }
     let rollback = |why: String| {
         let _ = std::fs::remove_dir_all(&profile_dir);
         why

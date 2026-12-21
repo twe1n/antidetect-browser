@@ -92,7 +92,11 @@ fn walk_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     for entry in entries {
         let entry = entry.map_err(|e| e.to_string())?;
         let path = entry.path();
-        if path.is_dir() {
+        let ty = entry.file_type().map_err(|e| e.to_string())?;
+        if ty.is_symlink() {
+            return Err(format!("refusing vault reparse point: {}", path.display()));
+        }
+        if ty.is_dir() {
             let name = entry.file_name();
             let name = name.to_string_lossy();
             if is_skipped_name(&name) {
@@ -227,8 +231,12 @@ pub fn is_unlocked(root: &Path) -> bool {
     if !master_enabled(root) {
         return true;
     }
-    if std::env::var(MASTER_ENV).map(|v| !v.is_empty()).unwrap_or(false) {
-        return true;
+    if let Ok(p) = std::env::var(MASTER_ENV) {
+        // The env variable is only usable when it unwraps the current vault
+        // key; a stale/wrong value must not report an unlocked vault.
+        if !p.is_empty() && unwrap_key(root, &p).is_ok() {
+            return true;
+        }
     }
     let canon = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
     unlocked_cache()
@@ -441,9 +449,17 @@ pub fn unseal_with(root: &Path, user_data: &Path, password: Option<&str>) -> Res
 fn all_sealed_files(root: &Path) -> Result<Vec<PathBuf>, String> {
     let mut out = Vec::new();
     let dir = root.join("profiles");
-    let Ok(rd) = std::fs::read_dir(&dir) else { return Ok(out) };
-    for e in rd.flatten() {
-        let chrome = e.path().join("chrome");
+    // A missing profiles dir means nothing to seal yet. Any other read error
+    // must fail: silently returning a partial list would leave files unsealed
+    // while enable/disable reports success.
+    let rd = match std::fs::read_dir(&dir) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+        Err(e) => return Err(format!("{}: {e}", dir.display())),
+    };
+    for e in rd {
+        let entry = e.map_err(|e| format!("{}: {e}", dir.display()))?;
+        let chrome = entry.path().join("chrome");
         if chrome.is_dir() {
             walk_files(&chrome, &mut out)?;
         }

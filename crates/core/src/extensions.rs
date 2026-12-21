@@ -135,7 +135,7 @@ pub fn list(root: &Path, profile_id: &str) -> Result<Vec<Extension>, String> {
 pub fn add(root: &Path, profile_id: &str, src: &str) -> Result<Extension, String> {
     // Loaded first on purpose: installing into a profile that does not exist
     // would create a stray `profiles/<id>/extensions` folder.
-    let mut p = crate::store::load(root, profile_id)?;
+    let p = crate::store::load(root, profile_id)?;
     let src = PathBuf::from(src.trim());
     if src.as_os_str().is_empty() {
         return Err("extension path is empty".into());
@@ -229,8 +229,14 @@ pub fn add(root: &Path, profile_id: &str, src: &str) -> Result<Extension, String
     // failure then rolls the entry back out.
     let newly_added = !p.extensions.iter().any(|s| *s == slug);
     if newly_added {
-        p.extensions.push(slug.clone());
-        if let Err(e) = crate::store::save(root, &p) {
+        // Recorded under the store lock: a concurrent edit saved while the
+        // copy was being staged must not be overwritten by our stale copy.
+        if let Err(e) = crate::store::update(root, profile_id, |q| {
+            if !q.extensions.iter().any(|s| *s == slug) {
+                q.extensions.push(slug.clone());
+            }
+            Ok(())
+        }) {
             return Err(format!("record in profile.json: {e}"));
         }
     }
@@ -239,9 +245,10 @@ pub fn add(root: &Path, profile_id: &str, src: &str) -> Result<Extension, String
     let mut parked: Option<PathBuf> = None;
     let fail = |why: String| {
         if newly_added {
-            let mut q = p.clone();
-            q.extensions.retain(|s| *s != slug);
-            let _ = crate::store::save(root, &q);
+            let _ = crate::store::update(root, profile_id, |q| {
+                q.extensions.retain(|s| *s != slug);
+                Ok(())
+            });
         }
         why
     };
@@ -351,7 +358,7 @@ pub fn remove_group(root: &Path, group: &str, name_or_slug: &str) -> Result<Vec<
 
 /// Remove by slug, or by the manifest `name` the UI shows.
 pub fn remove(root: &Path, profile_id: &str, name_or_slug: &str) -> Result<(), String> {
-    let mut p = crate::store::load(root, profile_id)?;
+    let p = crate::store::load(root, profile_id)?;
     let want = name_or_slug.trim();
     if want.is_empty() {
         return Err("extension name is empty".into());
@@ -377,8 +384,10 @@ pub fn remove(root: &Path, profile_id: &str, name_or_slug: &str) -> Result<(), S
     if d.exists() {
         std::fs::remove_dir_all(&d).map_err(|e| format!("remove {}: {e}", d.display()))?;
     }
-    p.extensions.retain(|s| *s != slug);
-    crate::store::save(root, &p)?;
+    crate::store::update(root, profile_id, |q| {
+        q.extensions.retain(|s| *s != slug);
+        Ok(())
+    })?;
     Ok(())
 }
 

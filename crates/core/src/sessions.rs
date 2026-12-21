@@ -149,12 +149,13 @@ impl Manager {
     /// Launch and hand the child to a monitor thread that clears the slot on exit.
     pub async fn launch(&self, p: &Profile, opts: LaunchOptions) -> Result<Live, String> {
         self.begin(&p.id)?;
+        // Releases the reservation on any exit before `mark`, including a
+        // cancelled/panicked launch future — a plain Err-only abort would leak
+        // the `launching` slot forever.
+        let mut pending = PendingLaunch { m: self, id: p.id.clone(), armed: true };
         let session = match launch::launch(p, &opts).await {
             Ok(s) => s,
-            Err(e) => {
-                self.abort(&p.id);
-                return Err(e);
-            }
+            Err(e) => return Err(e),
         };
         let live = Live {
             id: p.id.clone(),
@@ -165,6 +166,7 @@ impl Manager {
             ready_ms: session.ready_ms,
         };
         self.mark(live.clone());
+        pending.armed = false;
         let slots = Arc::clone(&self.slots);
         let id = p.id.clone();
         let pid = live.pid;
@@ -216,18 +218,24 @@ impl Manager {
         lives.len()
     }
 
-    /// Drop entries whose process is gone (a crash, or a kill from outside).
-    pub fn reap(&self) {
-        for live in self.list() {
-            if !process_alive(live.pid) {
-                self.clear(&live.id);
-            }
-        }
-    }
-
     /// Live browser's CDP endpoint. Used by every "on the running browser" op.
     pub fn port_of(&self, id: &str) -> Result<u16, String> {
         self.get(id).map(|l| l.port).ok_or_else(|| format!("{id} is not running"))
+    }
+}
+
+/// Releases a `launching` reservation unless the launch reached `mark`.
+struct PendingLaunch<'a> {
+    m: &'a Manager,
+    id: String,
+    armed: bool,
+}
+
+impl Drop for PendingLaunch<'_> {
+    fn drop(&mut self) {
+        if self.armed {
+            self.m.abort(&self.id);
+        }
     }
 }
 
@@ -311,18 +319,30 @@ pub fn process_alive(pid: u32) -> bool {
         }
         let path = String::from_utf16_lossy(&buf[..len as usize]).to_ascii_lowercase();
         // A recycled PID can belong to any process: only count it as our
-        // browser if the image name is a Chromium-based browser.
-        path.contains("chrome") || path.contains("msedge")
+        // browser if the image name is a Chromium-based browser. The engine can
+        // be overridden (`ANTIDETECT_CHROME`), so accept the whole family, not
+        // just chrome/msedge — sealing a live browser's dir would corrupt it.
+        chromium_image(&path)
     }
     #[cfg(not(windows))]
     {
         std::fs::read_to_string(format!("/proc/{pid}/comm"))
-            .map(|c| {
-                let c = c.to_ascii_lowercase();
-                c.contains("chrome") || c.contains("msedge")
-            })
+            .map(|c| chromium_image(&c.to_ascii_lowercase()))
             .unwrap_or(false)
     }
+}
+
+fn chromium_image(lower_path: &str) -> bool {
+    let exe = lower_path.rsplit(['/', '\\']).next().unwrap_or(lower_path);
+    let stem = exe.strip_suffix(".exe").unwrap_or(exe);
+    // Chrome's own helper processes (chrome_crashpad_handler, chrome_proxy,
+    // chrome_pwa_launcher…) use the browser name + underscore; anything else
+    // (arcade.exe, chrome-tool.exe) must not be mistaken for a browser.
+    const NAMES: [&str; 10] = ["chrome", "msedge", "chromium", "brave", "opera", "vivaldi", "yandex", "thorium", "coccoc", "headless_shell"];
+    NAMES
+        .iter()
+        .any(|name| stem == *name || stem.starts_with(&format!("{name}_")) || (*name == "chrome" && stem.starts_with("chrome")))
+        || stem == "headless-shell"
 }
 
 /// Chrome spawns a tree (renderers, gpu, crashpad); kill the whole tree.
@@ -344,15 +364,16 @@ pub fn stop_and_seal(root: &Path, pid: u32, profile_id: &str) -> crate::vault::R
             }
         }
     }
-    launch::release_owner(&user_data, pid);
     if !dead {
         // Sealing while Chrome is still writing would leave plaintext files
-        // and a browser that keeps recreating them. Report, do not seal.
+        // and a browser that keeps recreating them. Report, do not seal, and
+        // keep ownership so a later natural exit still seals when the Session drops.
         return crate::vault::Report {
             errors: vec![format!("browser (pid {pid}) did not exit; profile data was not sealed")],
             ..Default::default()
         };
     }
+    launch::release_owner(&user_data, pid);
     crate::vault::seal_profile(root, profile_id)
 }
 
@@ -423,9 +444,27 @@ pub fn normalize_cookie(c: &Value, now_secs: f64) -> Option<Value> {
     if let Some(b) = o.get("httpOnly").or_else(|| o.get("http_only")).and_then(Value::as_bool) { clean.insert("httpOnly".into(), json!(b)); }
     if let Some(b) = o.get("secure").and_then(Value::as_bool) { clean.insert("secure".into(), json!(b)); }
     let ss = o.get("sameSite").or_else(|| o.get("same_site")).and_then(Value::as_str).map(|s| s.to_ascii_lowercase());
-    if let Some(ss) = ss { let v = match ss.as_str() { "strict" | "lax" | "none" | "no_restriction" | "unspecified" => ss.clone(), _ => "lax".into() }; clean.insert("sameSite".into(), json!(match v.as_str() { "strict" => "Strict", "none" | "no_restriction" | "unspecified" => "None", _ => "Lax" })); }
-    if let Some(site) = o.get("topLevelSite").and_then(Value::as_str).filter(|s| !s.is_empty()) {
-        clean.insert("partitionKey".into(), json!({"topLevelSite": site, "hasCrossSiteAncestor": o.get("hasCrossSiteAncestor").and_then(Value::as_bool).unwrap_or(false)}));
+    if let Some(ss) = ss {
+        // "unspecified" is Chrome's default (Lax); the word itself is not a
+        // CDP value, so leave sameSite out and let the browser apply default.
+        if ss != "unspecified" {
+            clean.insert("sameSite".into(), json!(match ss.as_str() {
+                "strict" => "Strict",
+                "none" | "no_restriction" => "None",
+                _ => "Lax",
+            }));
+        }
+    }
+    // Chrome's Storage.getCookies nests partition info under `partitionKey`;
+    // older exports used top-level `topLevelSite`. Accept both.
+    let nested = o.get("partitionKey").and_then(Value::as_object);
+    let site = nested.and_then(|p| p.get("topLevelSite")).and_then(Value::as_str)
+        .or_else(|| o.get("topLevelSite").and_then(Value::as_str))
+        .filter(|s| !s.is_empty());
+    if let Some(site) = site {
+        let cross = nested.and_then(|p| p.get("hasCrossSiteAncestor")).and_then(Value::as_bool)
+            .or_else(|| o.get("hasCrossSiteAncestor").and_then(Value::as_bool)).unwrap_or(false);
+        clean.insert("partitionKey".into(), json!({"topLevelSite": site, "hasCrossSiteAncestor": cross}));
     }
     Some(Value::Object(clean))
 }
@@ -447,7 +486,9 @@ pub async fn import_cookies(port: u16, cookies: &[Value]) -> Result<usize, Strin
     let ws = wait_for_browser(port, 5_000).await?;
     let mut cdp = Cdp::connect(&ws).await?;
     let n = ready.len();
-    cdp.call(None, "Network.setCookies", json!({ "cookies": ready })).await?;
+    // Network.setCookies only exists on a page target; on the browser-level
+    // socket Storage.setCookies is the one that works and covers every tab.
+    cdp.call(None, "Storage.setCookies", json!({ "cookies": ready })).await?;
     Ok(n)
 }
 
@@ -937,6 +978,61 @@ mod tests {
         assert!(err.contains("max_concurrent"), "{err}");
         assert!(group_plan(&all, "missing", 25).unwrap_err().contains("no profiles"));
         assert!(group_plan(&all, "", 25).is_err());
+    }
+
+    /// A cancelled/panicking launch must not leave the `launching` reservation
+    /// behind (the guard releases it on drop).
+    #[test]
+    fn pending_launch_guard_aborts_on_drop() {
+        let m = Manager::new(std::env::temp_dir());
+        m.begin("a").unwrap();
+        {
+            let _pending = PendingLaunch { m: &m, id: "a".into(), armed: true };
+        }
+        assert!(!m.is_launching("a"), "dropping the guard must release the reservation");
+        assert!(m.begin("a").is_ok());
+
+        m.begin("b").unwrap();
+        {
+            let mut pending = PendingLaunch { m: &m, id: "b".into(), armed: true };
+            pending.armed = false;
+        }
+        assert!(m.is_launching("b"), "a disarmed guard leaves the live reservation alone");
+    }
+
+    /// Cookie round trip: nested partitionKey survives, "unspecified" is the
+    /// browser default (not SameSite=None), unknown values map to Lax.
+    #[test]
+    fn normalize_cookie_keeps_partition_and_does_not_widen_same_site() {
+        let nested = json!({
+            "name": "sid", "value": "v", "domain": ".example.com", "secure": true,
+            "sameSite": "None",
+            "partitionKey": {"topLevelSite": "https://top.example", "hasCrossSiteAncestor": true}
+        });
+        let c = normalize_cookie(&nested, 0.0).unwrap();
+        assert_eq!(c.pointer("/partitionKey/topLevelSite").and_then(Value::as_str), Some("https://top.example"));
+        assert_eq!(c.pointer("/partitionKey/hasCrossSiteAncestor").and_then(Value::as_bool), Some(true));
+        assert_eq!(c["sameSite"], json!("None"));
+
+        let unspecified = json!({"name": "a", "value": "b", "domain": "x.test", "sameSite": "unspecified"});
+        let c = normalize_cookie(&unspecified, 0.0).unwrap();
+        assert!(c.get("sameSite").is_none(), "unspecified must stay the browser default, got {c}");
+        let lax = normalize_cookie(&json!({"name": "a", "value": "b", "domain": "x.test", "sameSite": "lax"}), 0.0).unwrap();
+        assert_eq!(lax["sameSite"], json!("Lax"));
+        let weird = normalize_cookie(&json!({"name": "a", "value": "b", "domain": "x.test", "sameSite": "weird"}), 0.0).unwrap();
+        assert_eq!(weird["sameSite"], json!("Lax"));
+    }
+
+    /// Overridden engines (brave, chromium, opera…) are still our browsers;
+    /// unrelated programs whose name merely contains a browser name are not.
+    #[test]
+    fn chromium_image_recognises_the_browser_family() {
+        for ok in ["C:\\Apps\\Brave\\brave.exe", "C:\\x\\chrome.exe", "/opt/chromium", "msedge.exe", "C:\\x\\chrome_headless_shell.exe", "opera.exe", "vivaldi.exe", "yandex.exe"] {
+            assert!(chromium_image(&ok.to_ascii_lowercase()), "{ok}");
+        }
+        for bad in ["notchrome.exe", "notabrowser.exe", "arcade.exe", "C:\\x\\ping.exe", "operating.exe"] {
+            assert!(!chromium_image(&bad.to_ascii_lowercase()), "{bad}");
+        }
     }
 }
 

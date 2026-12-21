@@ -158,11 +158,16 @@ pub fn import_dolphin_item(root: &Path, item: &Value) -> Result<Profile, String>
 fn dolphin_to_profile(root: &Path, item: &Value) -> Result<Profile, String> {
     let o = item.as_object().ok_or("profile must be an object")?;
     let name = o.get("name").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).ok_or("Dolphin profile needs a name")?;
-    let mut p = Profile::generate(name, &crate::chrome_version_hint(root));
-    p.id = next_id(root, &p.id);
-    if let Some(id) = o.get("id").and_then(Value::as_str).filter(|v| crate::store::valid_id(v).is_ok() && !crate::store::taken(root, v)) {
-        // String ids from Rustyfox exports are kept only when free and safe.
-        if o.get("seed").is_none() { p.id = id.to_string(); }
+    let ver = crate::chrome_version_hint(root);
+    let base = Profile::generate(name, &ver);
+    let id = next_id(root, &base.id);
+    let mut p = if id == base.id { base } else { Profile::generate_with_id(&id, name, &ver) };
+    if let Some(want) = o.get("id").and_then(Value::as_str).filter(|v| crate::store::valid_id(v).is_ok() && !crate::store::taken(root, v)) {
+        // String ids from Rustyfox exports are kept only when free and safe,
+        // and only when the seed is ours to regenerate (no explicit seed).
+        if o.get("seed").is_none() && want != p.id {
+            p = Profile::generate_with_id(want, name, &ver);
+        }
     }
     if let Some(seed) = o.get("seed").and_then(Value::as_u64) { p.seed = seed; }
     let fp = o.get("fingerprint").and_then(Value::as_object);
@@ -282,15 +287,16 @@ pub fn import_profile_rows(root: &Path, header: &[String], rows: &[Vec<String>],
             continue;
         }
         let name = get(header, row, &["name", "title", "profile"]).unwrap_or("imported");
-        let mut p = Profile::generate(name, &crate::chrome_version_hint(root));
-        p.id = next_id(root, &p.id);
+        let ver = crate::chrome_version_hint(root);
+        let base = Profile::generate(name, &ver);
+        let id = next_id(root, &base.id);
+        let mut p = if id == base.id { base } else { Profile::generate_with_id(&id, name, &ver) };
         apply_profile_row(&mut p, header, row, root, report);
-        if store::taken(root, &p.id) {
-            report.profiles_skipped += 1;
-            continue;
-        }
-        match store::save(root, &p) {
+        // Atomic id claim: an import racing on the same name skips instead of
+        // overwriting the profile the other one just created.
+        match store::create_new(root, &p) {
             Ok(()) => report.profiles_added += 1,
+            Err(_) if store::taken(root, &p.id) => report.profiles_skipped += 1,
             Err(e) => {
                 report.profiles_skipped += 1;
                 report.errors.push(format!("{name}: {e}"));
@@ -370,22 +376,20 @@ pub fn import_text(root: &Path, text: &str) -> ImportReport {
                         report.proxies_skipped += 1;
                     }
                 } else if let Ok(p) = serde_json::from_value::<Profile>(item.clone()) {
-                    if store::taken(root, &p.id) {
-                        report.profiles_skipped += 1;
-                    } else {
-                        match store::save(root, &p) {
-                            Ok(()) => report.profiles_added += 1,
-                            Err(e) => {
-                                report.profiles_skipped += 1;
-                                report.errors.push(e);
-                            }
+                    match store::create_new(root, &p) {
+                        Ok(()) => report.profiles_added += 1,
+                        Err(_) if store::taken(root, &p.id) => report.profiles_skipped += 1,
+                        Err(e) => {
+                            report.profiles_skipped += 1;
+                            report.errors.push(e);
                         }
                     }
                 } else if item.as_object().is_some_and(|o| o.get("fingerprint").and_then(Value::as_object).is_some() || o.get("proxy").and_then(Value::as_object).is_some() && o.get("seed").is_none()) {
                     // Dolphin Anty export/API shape: nested fingerprint + proxy objects.
                     match import_dolphin_item(root, &item) {
-                        Ok(p) => match store::save(root, &p) {
+                        Ok(p) => match store::create_new(root, &p) {
                             Ok(()) => report.profiles_added += 1,
+                            Err(_) if store::taken(root, &p.id) => report.profiles_skipped += 1,
                             Err(e) => { report.profiles_skipped += 1; report.errors.push(format!("{}: {e}", p.name)); }
                         },
                         Err(e) => { report.profiles_skipped += 1; report.errors.push(e); }
@@ -492,6 +496,28 @@ mod tests {
         let r5 = import_text(&root, dup_json);
         assert_eq!(r5.proxies_added, 0, "{:?}", r5.errors);
         assert_eq!(r5.proxies_skipped, 1);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Two rows with the same name get distinct ids AND distinct fingerprints:
+    /// the seed must be regenerated from the final id, not frozen at the slug.
+    #[test]
+    fn duplicate_profile_names_get_distinct_fingerprints() {
+        let root = tmp("imp-dup-names");
+        let r = import_text(&root, "name\nDup\nDup\nDup\n");
+        assert_eq!(r.profiles_added, 3, "{:?}", r.errors);
+        let all = store::list(&root);
+        assert_eq!(all.len(), 3);
+        let ids: std::collections::HashSet<_> = all.iter().map(|p| p.id.clone()).collect();
+        assert_eq!(ids.len(), 3, "ids must be unique: {ids:?}");
+        let seeds: std::collections::HashSet<_> = all.iter().map(|p| p.seed).collect();
+        assert_eq!(seeds.len(), 3, "duplicate names must not share a fingerprint seed");
+        for p in &all {
+            // The drawn surfaces must match the stored seed, not the dead slug seed.
+            let again = crate::profile::Profile::generate_with_id(&p.id, &p.name, &crate::chrome_version_hint(&root));
+            assert_eq!(p.user_agent, again.user_agent, "{} surfaces come from the final id", p.id);
+            assert_eq!(p.seed, again.seed);
+        }
         let _ = std::fs::remove_dir_all(&root);
     }
 }

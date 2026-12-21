@@ -9,6 +9,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
+/// Upper bound for `repeat_secs`: a year. Longer intervals are a typo or an
+/// attack, not a schedule; the API/CLI accepted u64::MAX before.
+pub const MAX_REPEAT_SECS: u64 = 366 * 24 * 3600;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Task {
     pub id: String,
@@ -73,7 +77,11 @@ pub fn add(root: &Path, action: &str, profiles: Vec<String>, at: u64, repeat_sec
         action,
         profiles,
         at,
-        repeat_secs: if repeat_secs > 0 { repeat_secs.max(60) } else { 0 },
+        repeat_secs: if repeat_secs > 0 {
+            repeat_secs.clamp(60, MAX_REPEAT_SECS)
+        } else {
+            0
+        },
     };
     tasks.push(task.clone());
     save_all(root, &tasks)?;
@@ -143,9 +151,11 @@ pub fn take_due(root: &Path, unix: u64) -> Vec<Task> {
             due.push(t.clone());
             if t.repeat_secs > 0 {
                 // Skip missed slots instead of firing a burst after downtime.
-                while t.at <= unix {
-                    t.at += t.repeat_secs;
-                }
+                // Division, not a loop: a huge stride or a weeks-long outage
+                // must not walk millions of slots under the lock, and the
+                // arithmetic must not overflow/wrap on `u64`.
+                let steps = (unix - t.at) / t.repeat_secs + 1;
+                t.at = t.at.saturating_add(steps.saturating_mul(t.repeat_secs));
                 changed = true;
             } else {
                 changed = true;
@@ -213,6 +223,33 @@ mod tests {
         remove(&root, &rep.id).unwrap();
         assert!(list(&root).is_empty());
         assert!(list(&root).iter().all(|t| t.id != once.id));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A huge interval must neither hang the lock in a walk over slots nor
+    /// overflow `at + stride`; it is clamped on add and advanced by division.
+    #[test]
+    fn huge_repeat_is_clamped_and_does_not_hang_or_overflow() {
+        let root = crate::test_dir("schedule_huge");
+        let _ = std::fs::remove_dir_all(&root);
+        let t = add(&root, "launch", vec!["a".into()], 100, u64::MAX).unwrap();
+        assert_eq!(t.repeat_secs, MAX_REPEAT_SECS);
+        // Long outage (decades) with the maximal stride: one call, still sane.
+        let t0 = std::time::Instant::now();
+        let due = take_due(&root, 100 + 100 * 365 * 24 * 3600);
+        assert_eq!(due.len(), 1);
+        assert!(t0.elapsed().as_secs() < 1);
+        let at = list(&root)[0].at;
+        assert!(at > 100 + 100 * 365 * 24 * 3600);
+        // A hand-edited schedule.json with a stride from u64::MAX must not loop.
+        let mut tasks = list(&root);
+        tasks[0].at = 100;
+        tasks[0].repeat_secs = u64::MAX;
+        save_all(&root, &tasks).unwrap();
+        let t0 = std::time::Instant::now();
+        assert_eq!(take_due(&root, 1000).len(), 1);
+        assert!(t0.elapsed().as_secs() < 1);
+        assert!(list(&root)[0].at > 1000);
         let _ = std::fs::remove_dir_all(&root);
     }
 

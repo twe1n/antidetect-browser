@@ -7,12 +7,17 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Settings {
     /// Launch headed by default (headless is detectable).
+    #[serde(default)]
     pub headless_default: bool,
     /// Local automation API.
+    #[serde(default)]
     pub api_enabled: bool,
+    #[serde(default = "default_api_port")]
     pub api_port: u16,
+    #[serde(default)]
     pub api_token: String,
     /// Keep the engine log per profile (`profiles/<id>/chrome.log`).
+    #[serde(default = "default_true")]
     pub keep_logs: bool,
     /// How many profiles may run at once. Past this a launch is refused rather
     /// than accepted and left to starve: a 25-browser host is already at the
@@ -34,6 +39,10 @@ fn default_backup_keep() -> usize {
 
 fn default_true() -> bool {
     true
+}
+
+fn default_api_port() -> u16 {
+    3001
 }
 
 pub fn default_max_concurrent() -> usize {
@@ -69,10 +78,36 @@ pub fn load(root: &Path) -> Settings {
     if s.api_token.is_empty() {
         s.api_token = token();
     }
+    // A hand-edited/older file that lacks the newest keys must not silently
+    // reset everything else: serde defaults fill only the missing fields.
     s
 }
 
 pub fn save(root: &Path, s: &Settings) -> Result<(), String> {
+    let _g = guard();
+    save_unlocked(root, s)
+}
+
+/// Serialises settings read-modify-write inside this process: a full-struct
+/// `save` from a stale copy would otherwise revert a concurrent token rotation
+/// or API PATCH. Every mutation must go through `update` (or hold `guard`).
+/// ponytail: process-wide lock; a lock file per root if CLI/GUI concurrent edits matter.
+fn guard() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Read-modify-write the settings under the process lock. The closure gets a
+/// freshly loaded copy; the save happens only when it returns Ok.
+pub fn update<T>(root: &Path, f: impl FnOnce(&mut Settings) -> Result<T, String>) -> Result<T, String> {
+    let _g = guard();
+    let mut s = load(root);
+    let out = f(&mut s)?;
+    save_unlocked(root, &s)?;
+    Ok(out)
+}
+
+fn save_unlocked(root: &Path, s: &Settings) -> Result<(), String> {
     std::fs::create_dir_all(root).map_err(|e| format!("mkdir: {e}"))?;
     let mut on_disk = s.clone();
     on_disk.api_token = crate::secret::encrypt(&on_disk.api_token);
@@ -134,6 +169,75 @@ mod tests {
             assert!(!raw.contains(&s.api_token), "api token in plaintext: {raw}");
             assert!(raw.contains("enc:v1:"));
         }
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// A read-modify-write through `update` must keep fields another writer
+    /// changed after our load — this is what stops a stale GUI form from
+    /// reverting an API token rotation or port change.
+    #[test]
+    fn update_keeps_fields_changed_by_another_writer() {
+        let tmp = crate::test_dir("settings-update");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let mut first = load(&tmp);
+        first.api_token = "first-token-0123456789abcdef".into();
+        first.api_port = 4001;
+        save(&tmp, &first).unwrap();
+
+        // Writer A had loaded `first` before writer B rotated the token.
+        update(&tmp, |s| {
+            s.headless_default = true;
+            Ok(())
+        })
+        .unwrap();
+        update(&tmp, |s| {
+            s.api_token = "second-token-0123456789abcdef".into();
+            Ok(())
+        })
+        .unwrap();
+        let after = load(&tmp);
+        assert!(after.headless_default);
+        assert_eq!(after.api_token, "second-token-0123456789abcdef");
+        assert_eq!(after.api_port, 4001);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// A settings file from an older build (or hand-edited with a key removed)
+    /// keeps every field it does have; missing keys fall back one by one, not
+    /// by resetting the whole struct (port, token, encryption...).
+    #[test]
+    fn missing_fields_fall_back_individually() {
+        let tmp = crate::test_dir("settings-missing");
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        std::fs::write(
+            file(&tmp),
+            r#"{"headless_default":true,"api_enabled":true,"api_port":4004,"api_token":"keep-this-token-0123456789abcdef","encrypt_profile_data":false}"#,
+        )
+        .unwrap();
+        let s = load(&tmp);
+        assert!(s.headless_default);
+        assert!(s.api_enabled);
+        assert_eq!(s.api_port, 4004);
+        assert_eq!(s.api_token, "keep-this-token-0123456789abcdef");
+        assert!(!s.encrypt_profile_data);
+        assert!(s.keep_logs, "missing keep_logs falls back to its default only");
+        assert_eq!(s.max_concurrent, default_max_concurrent());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// Completely unreadable JSON is still not silently rewritten as defaults
+    /// over the user's file on load; load returns defaults in memory only.
+    #[test]
+    fn malformed_settings_load_as_defaults_without_clobbering_file() {
+        let tmp = crate::test_dir("settings-malformed");
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let raw = r#"{"api_port": 4004, "#;
+        std::fs::write(file(&tmp), raw).unwrap();
+        let s = load(&tmp);
+        assert_eq!(s.api_port, 3001);
+        assert_eq!(std::fs::read_to_string(file(&tmp)).unwrap(), raw);
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

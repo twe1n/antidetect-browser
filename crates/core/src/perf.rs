@@ -159,6 +159,9 @@ pub async fn run(p: &Profile, opts: &LaunchOptions, samples: usize) -> Bench {
     b.rss_mb = tree_rss_mb(s.child.id());
     crate::sessions::kill_tree(s.child.id());
     let _ = s.child.wait();
+    // Drop the first handle before relaunching: the process-wide owner map
+    // still holds this user-data dir, and launch would refuse "already running".
+    drop(s);
 
     let t = now_ms();
     match launch::launch(p, opts).await {
@@ -166,6 +169,7 @@ pub async fn run(p: &Profile, opts: &LaunchOptions, samples: usize) -> Bench {
             b.warm_ms = now_ms() - t;
             crate::sessions::kill_tree(s2.child.id());
             let _ = s2.child.wait();
+            drop(s2);
             b.ok = true;
         }
         Err(e) => b.note = e,

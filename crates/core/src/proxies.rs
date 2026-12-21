@@ -195,6 +195,27 @@ impl ProxySpec {
     }
 }
 
+/// Scheme-and-credentials form for storing inline proxies and handing them to
+/// Chrome/the relay. `ProxySpec::parse` accepts panel formats without a scheme
+/// (`host:port:user:pass`, `user:pass@host:port`, `host:port`), but
+/// `Proxy::parts` and `secret::map_url_pass` require `scheme://...`; storing the
+/// raw string left such profiles launching DIRECT with the password in plain
+/// text. Round-trips through the parser so the field validator and the URL the
+/// browser receives cannot disagree.
+pub fn normalize_url(input: &str) -> Result<String, String> {
+    let spec = ProxySpec::parse(input, "inline")?;
+    let host = if spec.host.contains(':') && !spec.host.starts_with('[') {
+        format!("[{}]", spec.host)
+    } else {
+        spec.host.clone()
+    };
+    if spec.user.is_empty() {
+        Ok(format!("{}://{}:{}", spec.scheme.as_str(), host, spec.port))
+    } else {
+        Ok(format!("{}://{}:{}@{}:{}", spec.scheme.as_str(), spec.user, spec.pass, host, spec.port))
+    }
+}
+
 fn file(root: &Path) -> PathBuf {
     root.join("proxies.json")
 }
@@ -332,17 +353,36 @@ pub fn edit(
     Ok(spec)
 }
 
+/// Refuse a proxy mutation while any browser is running. The live session keeps
+/// the exit it started with, so rewriting its proxy underneath it would split
+/// the IP the browser actually uses from what the profile now stores. Read-only
+/// discovery (DevToolsActivePort) catches browsers the caller did not start.
+pub fn refuse_if_live(root: &Path, what: &str) -> Result<(), String> {
+    let live = crate::sessions::all_live(root, &crate::sessions::Manager::new(root.to_path_buf()));
+    if live.is_empty() {
+        return Ok(());
+    }
+    Err(format!("Stop all browsers before {what} ({} running).", live.len()))
+}
+
 /// Delete a proxy and drop dangling `proxy_id` pointers from profiles, so no
 /// profile launches with a vanished proxy. Returns how many profiles detached.
 pub fn remove_detaching(root: &Path, id: &str) -> Result<usize, String> {
     get(root, id).ok_or_else(|| format!("no such proxy: {id}"))?;
+    refuse_if_live(root, "deleting a proxy")?;
     remove(root, id)?;
     let mut detached = 0usize;
-    for mut p in crate::store::list(root) {
+    for p in crate::store::list(root) {
         if p.proxy_id.as_deref() == Some(id) {
-            p.proxy_id = None;
-            crate::store::save(root, &p)?;
-            detached += 1;
+            // Detach through `update`: re-reads the file so an edit made since
+            // the listing is kept, and a profile deleted in between is skipped.
+            match crate::store::update(root, &p.id, |p| {
+                p.proxy_id = None;
+                Ok(())
+            }) {
+                Ok(()) => detached += 1,
+                Err(_) => {}
+            }
         }
     }
     Ok(detached)
@@ -370,6 +410,7 @@ pub async fn check_one(root: &Path, id: &str) -> Result<Check, String> {
 /// currently uses (round-robin, so nobody keeps an exit and nobody drifts onto
 /// the same one). Returns `(profile_id, new_proxy_id)` pairs.
 pub fn rotate_group(root: &Path, group: &str) -> Result<Vec<(String, String)>, String> {
+    refuse_if_live(root, "rotating proxies")?;
     let all = crate::store::list(root);
     let ids: Vec<String> = all.iter().filter(|p| p.group == group).map(|p| p.id.clone()).collect();
     if ids.is_empty() {
@@ -381,20 +422,21 @@ pub fn rotate_group(root: &Path, group: &str) -> Result<Vec<(String, String)>, S
     }
     let mut moved = Vec::new();
     for id in &ids {
-        let mut p = match crate::store::load(root, id) {
-            Ok(p) => p,
+        let next = match crate::store::update(root, id, |p| {
+            let idx = p.proxy_id.as_deref().and_then(|cur| pool.iter().position(|s| s.id == cur));
+            let next = match idx {
+                Some(i) => (i + 1) % pool.len(),
+                None => 0,
+            };
+            p.proxy_id = Some(pool[next].id.clone());
+            p.proxy = None;
+            align_geo(root, p);
+            Ok(pool[next].id.clone())
+        }) {
+            Ok(next) => next,
             Err(_) => continue,
         };
-        let idx = p.proxy_id.as_deref().and_then(|cur| pool.iter().position(|s| s.id == cur));
-        let next = match idx {
-            Some(i) => (i + 1) % pool.len(),
-            None => 0,
-        };
-        p.proxy_id = Some(pool[next].id.clone());
-        p.proxy = None;
-        align_geo(root, &mut p);
-        crate::store::save(root, &p)?;
-        moved.push((id.clone(), pool[next].id.clone()));
+        moved.push((id.clone(), next));
     }
     crate::audit::record(root, "proxy_rotate", "", "ok", &format!("group {group}: {} profiles over {} proxies", moved.len(), pool.len()));
     Ok(moved)
@@ -456,15 +498,19 @@ pub async fn check_all(root: &Path, limit: usize) -> Result<Vec<(String, Check)>
 /// list by host:port, so a profile pointed at the same server without an id
 /// still gets its check instead of a permanent "no recorded exit" warn.
 pub fn expected_exit(root: &Path, p: &crate::profile::Profile) -> Option<String> {
+    saved_spec(root, p).and_then(|x| x.check.ip)
+}
+
+/// Saved record behind a profile's proxy: the library id first, otherwise an
+/// inline URL matched by scheme+host+port+user (not just host:port — another
+/// login on the same server is another exit).
+fn saved_spec(root: &Path, p: &crate::profile::Profile) -> Option<ProxySpec> {
     if let Some(id) = p.proxy_id.as_ref() {
-        return get(root, id).and_then(|x| x.check.ip);
+        return get(root, id);
     }
     let inline = p.proxy.as_ref()?.url.trim().to_string();
     let spec = ProxySpec::parse(&inline, "inline").ok()?;
-    list(root)
-        .into_iter()
-        .find(|x| x.host.eq_ignore_ascii_case(&spec.host) && x.port == spec.port)
-        .and_then(|x| x.check.ip)
+    list(root).into_iter().find(|x| same_endpoint(x, &spec))
 }
 
 /// Timezone, language and language list measured from the profile's proxy exit.
@@ -474,8 +520,7 @@ pub fn expected_exit(root: &Path, p: &crate::profile::Profile) -> Option<String>
 /// first and an old America/New_York would win over a measured DE exit. With an
 /// empty tz the country table decides the locale.
 pub fn geo_for(root: &Path, p: &crate::profile::Profile) -> Option<(Option<String>, String, Vec<String>)> {
-    let id = p.proxy_id.as_ref()?;
-    let spec = get(root, id)?;
+    let spec = saved_spec(root, p)?;
     if spec.check.status != "ok" {
         return None;
     }
@@ -489,9 +534,14 @@ pub fn geo_for(root: &Path, p: &crate::profile::Profile) -> Option<(Option<Strin
 /// would be worse than the curated default.
 pub fn align_geo(root: &Path, p: &mut crate::profile::Profile) -> bool {
     let Some((measured_tz, lang, langs)) = geo_for(root, p) else { return false };
-    if let Some(tz) = measured_tz {
-        p.timezone = tz;
-    }
+    // A check without a measured timezone still proves the exit changed; keeping
+    // the old clock would leave a Tokyo clock in a German exit. Align the clock
+    // to the country table too, so clock and locale never come from two places.
+    let spec = saved_spec(root, p);
+    let country = spec.as_ref().and_then(|s| s.check.country.as_deref());
+    p.timezone = measured_tz
+        .or_else(|| crate::profile::timezone_for_geo(country))
+        .unwrap_or_else(|| p.timezone.clone());
     p.language = lang;
     p.languages = langs;
     true
@@ -530,8 +580,9 @@ pub fn assign_by_geo(
     if ids.is_empty() {
         return Err("no profiles selected".into());
     }
+    refuse_if_live(root, "assigning proxies")?;
     let want = country.trim().to_ascii_uppercase();
-    let mut all = crate::store::list(root);
+    let all = crate::store::list(root);
     let pool = pool_for_geo(root, &want, &all);
     if pool.is_empty() {
         return Err(if want.is_empty() {
@@ -549,44 +600,55 @@ pub fn assign_by_geo(
     let mut out = Vec::new();
     let mut failures = Vec::new();
     for id in ids {
-        let mut p = match crate::store::load(root, id) {
-            Ok(p) => p,
-            Err(e) => {
-                failures.push(format!("{id}: {e}"));
-                continue;
-            }
-        };
-        let pick = used
-            .iter()
-            .enumerate()
-            .min_by_key(|(i, u)| (**u, *i))
-            .map(|(i, _)| i)
-            .unwrap_or(0);
-        let spec = &pool[pick];
-        // The profile's old proxy no longer counts against the pool.
-        if let Some(old) = p.proxy_id.as_deref() {
-            if let Some(o) = pool.iter().position(|s| s.id == old) {
-                used[o] = used[o].saturating_sub(1);
-            }
-        }
-        p.proxy_id = Some(spec.id.clone());
-        // Library assignment wins over the legacy inline URL; leaving it behind
-        // would silently resurrect the old proxy if the library entry vanishes.
-        p.proxy = None;
-        align_geo(root, &mut p);
-        match crate::store::save(root, &p) {
-            Ok(()) => {
-                used[pick] += 1;
-                if let Some(slot) = all.iter_mut().find(|x| x.id == p.id) {
-                    slot.proxy_id = p.proxy_id.clone();
+        // The least-used index is chosen inside `update` from the live file;
+        // assignments are sequential here so `used` stays consistent.
+        let mut picked = None;
+        let res = crate::store::update(root, id, |p| {
+            let pick = used
+                .iter()
+                .enumerate()
+                .min_by_key(|(i, u)| (**u, *i))
+                .map(|(i, _)| i)
+                .unwrap_or(0);
+            let spec = &pool[pick];
+            // The profile's old proxy no longer counts against the pool.
+            if let Some(old) = p.proxy_id.as_deref() {
+                if let Some(o) = pool.iter().position(|s| s.id == old) {
+                    used[o] = used[o].saturating_sub(1);
                 }
-                out.push((p.id, spec.id.clone(), spec.check.country.clone()));
             }
-            Err(e) => failures.push(format!("{id}: {e}")),
+            p.proxy_id = Some(spec.id.clone());
+            // Library assignment wins over the legacy inline URL; leaving it behind
+            // would silently resurrect the old proxy if the library entry vanishes.
+            p.proxy = None;
+            align_geo(root, p);
+            // Count the choice immediately: a later profile in this same batch
+            // sees it in `used`, and the old proxy was already counted as freed above.
+            used[pick] += 1;
+            picked = Some((spec.id.clone(), spec.check.country.clone()));
+            Ok(())
+        });
+        match (res, picked) {
+            (Ok(()), Some((px, country))) => {
+                out.push((id.clone(), px, country));
+            }
+            (Err(e), _) => failures.push(format!("{id}: {e}")),
+            _ => {}
         }
     }
     if out.is_empty() && !failures.is_empty() {
         return Err(failures.join("; "));
+    }
+    // A partial success is not success: tell the caller which profiles kept
+    // their old proxy instead of reporting every assignment as done.
+    if !failures.is_empty() {
+        crate::audit::record(root, "proxy_assign", "", "fail", &failures.join("; "));
+        return Err(format!(
+            "assigned {} of {}; failed: {}",
+            out.len(),
+            ids.len(),
+            failures.join("; ")
+        ));
     }
     Ok(out)
 }
@@ -629,10 +691,14 @@ mod tests {
 
         let mut p = crate::profile::Profile::generate("t", "159.0.0.0");
         p.proxy_id = None;
-        p.proxy = Some(crate::profile::Proxy { url: "http://other:pw@1.2.3.4:8080".into() });
-        assert_eq!(expected_exit(&dir, &p).as_deref(), Some("9.9.9.9"));
+        p.proxy = Some(crate::profile::Proxy { url: "http://u:otherpw@1.2.3.4:8080".into() });
+        assert_eq!(expected_exit(&dir, &p).as_deref(), Some("9.9.9.9"), "same login, different password");
 
-        p.proxy = Some(crate::profile::Proxy { url: "http://1.2.3.4:9999".into() });
+        // Another login on the same server is another exit, not this record.
+        p.proxy = Some(crate::profile::Proxy { url: "http://other:pw@1.2.3.4:8080".into() });
+        assert_eq!(expected_exit(&dir, &p), None, "a different user is a different exit");
+
+        p.proxy = Some(crate::profile::Proxy { url: "http://u:otherpw@1.2.3.4:9999".into() });
         assert_eq!(expected_exit(&dir, &p), None, "a different port is a different exit");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -700,7 +766,7 @@ mod tests {
         p.proxy_id = Some("de-notz".into());
         assert!(align_geo(&dir, &mut p));
         assert!(p.language.starts_with("de"), "country decides the locale: {}", p.language);
-        assert_eq!(p.timezone, "America/New_York", "no measured clock — keep the old one");
+        assert_eq!(p.timezone, "Europe/Berlin", "no measured clock — the country table fills it");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

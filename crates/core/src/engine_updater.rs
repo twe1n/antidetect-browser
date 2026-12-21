@@ -15,6 +15,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::io::Write;
 
 /// Chrome for Testing: last known good versions per channel, with downloads.
 const CHANNEL_FEED: &str =
@@ -239,30 +240,29 @@ fn verify_zip(zip: &Path) -> Result<(), String> {
 }
 
 pub(crate) fn extract_zip(zip: &Path, dst: &Path) -> Result<(), String> {
-    // Windows 10+ and macOS ship bsdtar, which reads zip; GNU tar does not.
-    #[cfg(windows)]
-    let mut cmd = {
-        let mut c = Command::new("tar");
-        crate::proc::hidden(&mut c);
-        c.arg("-xf").arg(zip).arg("-C").arg(dst);
-        c
-    };
-    #[cfg(not(windows))]
-    let mut cmd = {
-        let mut c = Command::new("unzip");
-        crate::proc::hidden(&mut c);
-        c.arg("-q").arg(zip).arg("-d").arg(dst);
-        c
-    };
-    let out = cmd
-        .output()
-        .map_err(|e| format!("cannot run the zip extractor: {e}"))?;
-    if !out.status.success() {
-        return Err(format!(
-            "zip extraction failed ({}): {}",
-            out.status,
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
+    let file = std::fs::File::open(zip).map_err(|e| format!("open zip: {e}"))?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("read zip: {e}"))?;
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).map_err(|e| format!("read zip entry: {e}"))?;
+        let name = entry
+            .name()
+            .map_err(|e| format!("read zip entry name: {e}"))?
+            .replace('\\', "/");
+        let rel = Path::new(&name);
+        if rel.is_absolute() || rel.components().any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::Prefix(_))) {
+            return Err(format!("zip contains unsafe path: {name}"));
+        }
+        let target = dst.join(rel);
+        if entry.is_dir() {
+            std::fs::create_dir_all(&target).map_err(|e| format!("create {}: {e}", target.display()))?;
+            continue;
+        }
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("create {}: {e}", parent.display()))?;
+        }
+        let mut out = std::fs::File::create(&target).map_err(|e| format!("create {}: {e}", target.display()))?;
+        std::io::copy(&mut entry, &mut out).map_err(|e| format!("extract {}: {e}", target.display()))?;
+        out.flush().map_err(|e| format!("flush {}: {e}", target.display()))?;
     }
     Ok(())
 }

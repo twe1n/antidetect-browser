@@ -62,33 +62,64 @@ pub fn import(root: &Path, path: &Path) -> Result<Value, String> {
     }
     let mut added = 0;
     let mut skipped = 0;
+    // A skipped proxy (same id or same endpoint already on this machine) still
+    // has to translate the profile's `proxy_id` to whatever local proxy is the
+    // same one — otherwise the imported profile points at nothing.
+    let mut proxy_map: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     if let Some(arr) = v.get("proxies").and_then(Value::as_array) {
         for item in arr {
             match serde_json::from_value::<proxies::ProxySpec>(item.clone()) {
-                Ok(spec)
-                    if proxies::get(root, &spec.id).is_none()
-                        && proxies::duplicate_of(root, &spec, None).is_none() =>
-                {
-                    proxies::upsert(root, spec)?;
+                Ok(spec) => {
+                    let old_id = spec.id.clone();
+                    if proxies::get(root, &old_id).is_some() {
+                        proxy_map.insert(old_id.clone(), old_id);
+                        skipped += 1;
+                    } else if let Some(local) = proxies::duplicate_of(root, &spec, None) {
+                        proxy_map.insert(old_id, local);
+                        skipped += 1;
+                    } else {
+                        let saved = proxies::upsert(root, spec)?;
+                        proxy_map.insert(old_id, saved.id);
+                    }
                 }
-                // An already-known id/endpoint or an unreadable item is skipped
-                // like a duplicate profile: counted, not silently dropped.
+                // An unreadable item is skipped like a duplicate profile: counted,
+                // not silently dropped.
                 _ => skipped += 1,
             }
         }
     }
+    let mut stripped = 0;
     if let Some(arr) = v.get("profiles").and_then(Value::as_array) {
         for item in arr {
             match serde_json::from_value::<Profile>(item.clone()) {
-                Ok(p) if !store::taken(root, &p.id) => {
-                    store::save(root, &p)?;
-                    added += 1;
+                Ok(mut p) if !store::taken(root, &p.id) => {
+                    if let Some(old) = p.proxy_id.take() {
+                        if let Some(local) = proxy_map.get(&old) {
+                            p.proxy_id = Some(local.clone());
+                        } else if proxies::get(root, &old).is_some() {
+                            p.proxy_id = Some(old);
+                        }
+                        // else: the bundle referred to a proxy it did not carry.
+                    }
+                    // A safe export replaces inline credentials with `***`;
+                    // importing that literally would leave an unusable proxy.
+                    if p.proxy.as_ref().is_some_and(|x| x.url.contains("***@")) {
+                        p.proxy = None;
+                        stripped += 1;
+                    }
+                    // Claim the id atomically: two imports racing on the same
+                    // bundle id must not overwrite each other's profile.
+                    match store::create_new(root, &p) {
+                        Ok(()) => added += 1,
+                        Err(_) if store::taken(root, &p.id) => skipped += 1,
+                        Err(e) => return Err(e),
+                    }
                 }
                 _ => skipped += 1,
             }
         }
     }
-    Ok(json!({ "added": added, "skipped": skipped }))
+    Ok(json!({ "added": added, "skipped": skipped, "redacted_proxies_stripped": stripped }))
 }
 
 #[cfg(test)]
@@ -154,5 +185,52 @@ mod tests {
         let r = import(&dst, &dup).unwrap();
         assert_eq!(r["added"], 0);
         assert_eq!(proxies::list(&dst).len(), 1, "same endpoint under a new id must be skipped");
+    }
+
+    /// A profile whose proxy already exists here under another id must point at
+    /// that local proxy after import, not at the foreign bundle id.
+    #[test]
+    fn import_remaps_proxy_id_to_the_existing_local_proxy() {
+        let root = crate::test_dir("bundle-remap");
+        let src = root.join("src");
+        let dst = root.join("dst");
+        let mut spec = proxies::ProxySpec::parse("198.51.100.7:63488:user:pass", "").unwrap();
+        spec.id = "px-foreign".into();
+        proxies::upsert(&src, spec.clone()).unwrap();
+        let mut p = Profile::generate("Bob", "159.0.0.0");
+        p.proxy_id = Some("px-foreign".into());
+        store::save(&src, &p).unwrap();
+        let file = root.join("b.json");
+        export(&src, Some(file.clone()), true).unwrap();
+
+        // Same endpoint already local under a different id.
+        let mut local = proxies::ProxySpec::parse("198.51.100.7:63488:user:pass", "").unwrap();
+        local.id = "px-local".into();
+        proxies::upsert(&dst, local).unwrap();
+
+        let r = import(&dst, &file).unwrap();
+        assert_eq!(r["added"], 1);
+        assert_eq!(proxies::list(&dst).len(), 1);
+        let got = store::load(&dst, &p.id).unwrap();
+        assert_eq!(got.proxy_id.as_deref(), Some("px-local"));
+    }
+
+    /// A safe export cannot carry inline secrets; re-importing must not install
+    /// the literal `***` credential as a proxy.
+    #[test]
+    fn import_drops_inline_proxy_whose_credentials_were_redacted() {
+        let root = crate::test_dir("bundle-redacted");
+        let src = root.join("src");
+        let dst = root.join("dst");
+        let mut p = Profile::generate("Carol", "159.0.0.0");
+        p.apply_field("proxy", "http://user:pass@198.51.100.9:8080").unwrap();
+        store::save(&src, &p).unwrap();
+        let file = root.join("safe.json");
+        export(&src, Some(file.clone()), false).unwrap();
+        let r = import(&dst, &file).unwrap();
+        assert_eq!(r["added"], 1);
+        assert_eq!(r["redacted_proxies_stripped"], 1);
+        let got = store::load(&dst, &p.id).unwrap();
+        assert!(got.proxy.is_none(), "redacted inline proxy must not be imported verbatim: {:?}", got.proxy);
     }
 }

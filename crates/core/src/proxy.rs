@@ -131,16 +131,16 @@ fn handle(mut client: TcpStream, up: &Upstream) -> std::io::Result<()> {
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "no target host"))?;
 
     let socks = up.scheme.is_socks();
-    let timeout = Some(std::time::Duration::from_secs(20));
+    let timeout = std::time::Duration::from_secs(20);
     let upstream_sock = || -> std::io::Result<TcpStream> {
         let s = TcpStream::connect_timeout(
             &(up.host.as_str(), up.port).to_socket_addrs()?.next().ok_or_else(|| {
                 std::io::Error::new(std::io::ErrorKind::NotFound, "proxy host did not resolve")
             })?,
-            timeout.unwrap(),
+            timeout,
         )?;
-        s.set_read_timeout(timeout)?;
-        s.set_write_timeout(timeout)?;
+        s.set_read_timeout(Some(timeout))?;
+        s.set_write_timeout(Some(timeout))?;
         Ok(s)
     };
     let mut server = if socks {
@@ -192,6 +192,12 @@ fn handle(mut client: TcpStream, up: &Upstream) -> std::io::Result<()> {
         server.write_all(&body_prefix)?;
     }
 
+    // The 20 s connect/handshake timeouts must not outlive the handshake: a
+    // keep-alive tunnel can legitimately sit idle longer (a page left open,
+    // an SSE stream between events) and a read timeout here would kill it.
+    server.set_read_timeout(None)?;
+    server.set_write_timeout(None)?;
+
     // Bidirectional pump.
     let mut c2 = client.try_clone()?;
     let mut s2 = server.try_clone()?;
@@ -222,6 +228,19 @@ fn request_target(head: &str, is_connect: bool) -> Option<(String, u16)> {
 }
 
 fn split_authority(s: &str, default_port: u16) -> Option<(String, u16)> {
+    // `[v6]:port` — brackets are URL syntax, not part of the address; leaving
+    // them on makes `parse::<Ipv6Addr>()` fail and sends a bogus domain to an
+    // upstream SOCKS proxy.
+    if let Some(rest) = s.strip_prefix('[') {
+        let (h, tail) = rest.split_once(']')?;
+        return match tail.strip_prefix(':') {
+            Some(p) if !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()) => {
+                Some((h.to_string(), p.parse().ok()?))
+            }
+            None | Some("") => Some((h.to_string(), default_port)),
+            _ => None,
+        };
+    }
     match s.rsplit_once(':') {
         Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) && !p.is_empty() => {
             Some((h.to_string(), p.parse().ok()?))
@@ -299,6 +318,11 @@ fn socks_connect(
             let decoded = crate::secret::b64_decode(token.unwrap_or("")).ok_or_else(|| bad("socks5: malformed credentials"))?;
             let text = String::from_utf8_lossy(&decoded).into_owned();
             let (u, p) = text.split_once(':').unwrap_or((text.as_str(), ""));
+            // RFC 1929 lengths are one byte each. Truncating `as u8` would send
+            // a different username/password than the user configured.
+            if u.len() > 255 || p.len() > 255 {
+                return Err(bad("socks5: username or password longer than 255 bytes"));
+            }
             let mut auth = vec![0x01, u.len() as u8];
             auth.extend_from_slice(u.as_bytes());
             auth.push(p.len() as u8);
@@ -430,6 +454,38 @@ fn socks4_connect(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bracketed_ipv6_authority_is_unwrapped() {
+        assert_eq!(split_authority("[2001:db8::1]:8443", 443), Some(("2001:db8::1".into(), 8443)));
+        assert_eq!(split_authority("[2001:db8::1]", 443), Some(("2001:db8::1".into(), 443)));
+        assert_eq!(split_authority("example.com:8080", 443), Some(("example.com".into(), 8080)));
+        assert_eq!(split_authority("example.com", 443), Some(("example.com".into(), 443)));
+        assert_eq!(request_target("CONNECT [::1]:443 HTTP/1.1\r\n\r\n", true), Some(("::1".into(), 443)));
+        assert_eq!(split_authority("[::1]:bad", 443), None);
+    }
+
+    #[test]
+    fn socks5_rejects_credentials_that_do_not_fit_the_length_byte() {
+        use std::io::{Read, Write};
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Ok((mut c, _)) = listener.accept() {
+                let mut g = [0u8; 2];
+                let _ = c.read_exact(&mut g);
+                let mut m = vec![0u8; g[1] as usize];
+                let _ = c.read_exact(&mut m);
+                let _ = c.write_all(&[0x05, 0x02]);
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+        });
+        let s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let long = format!("{}:pw", "u".repeat(256));
+        let token = crate::secret::b64_encode(long.as_bytes());
+        let err = socks_connect(s, Some(&token), "example.com", 443, true).unwrap_err();
+        assert!(err.to_string().contains("255"), "{err}");
+    }
 
     #[test]
     fn target_from_connect_and_host_header() {

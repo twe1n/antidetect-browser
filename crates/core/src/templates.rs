@@ -53,7 +53,14 @@ pub fn get(root: &Path, id: &str) -> Option<Template> {
 /// Validate a template the same way a profile would be validated: every field
 /// is applied to a throwaway profile so a bad "screen" or "webgl" is rejected
 /// at save time instead of silently breaking every profile created from it.
+static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn guard() -> std::sync::MutexGuard<'static, ()> {
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub fn upsert(root: &Path, t: Template) -> Result<Template, String> {
+    let _g = guard();
     let name = t.name.trim();
     if name.is_empty() {
         return Err("template name is required".into());
@@ -62,11 +69,20 @@ pub fn upsert(root: &Path, t: Template) -> Result<Template, String> {
     for (k, v) in &t.fields {
         probe.apply_field(k, v).map_err(|e| format!("{k}: {e}"))?;
     }
+    let explicit = !t.id.trim().is_empty();
     let mut id = t.id.trim().to_string();
-    if id.is_empty() {
-        id = format!("tpl-{}", crate::profile::slug(name));
-    }
     let mut all = list(root);
+    if !explicit {
+        // New template: names that slug the same ("A B" / "A-B") must not
+        // silently overwrite each other, so suffix like profile ids do.
+        let base = format!("tpl-{}", crate::profile::slug(name));
+        id = base.clone();
+        let mut n = 2;
+        while all.iter().any(|x| x.id == id) {
+            id = format!("{base}-{n}");
+            n += 1;
+        }
+    }
     // Same id replaces in place (edit), otherwise append.
     let tpl = Template { id: id.clone(), name: name.to_string(), ..t };
     match all.iter_mut().find(|x| x.id == id) {
@@ -78,6 +94,7 @@ pub fn upsert(root: &Path, t: Template) -> Result<Template, String> {
 }
 
 pub fn remove(root: &Path, id: &str) -> Result<(), String> {
+    let _g = guard();
     let mut all = list(root);
     all.retain(|t| t.id != id);
     save_all(root, &all)
@@ -131,7 +148,7 @@ pub fn create_saved(root: &Path, template_id: &str, name: &str) -> Result<Profil
     if p.proxy_id.is_some() {
         crate::proxies::align_geo(root, &mut p);
     }
-    crate::store::save(root, &p)?;
+    crate::store::create_new(root, &p)?;
     crate::audit::record(root, "create", &p.id, "ok", &format!("from template {template_id}"));
     Ok(p)
 }
@@ -186,6 +203,34 @@ mod tests {
         assert_eq!(list(&root)[0].note, "updated");
         remove(&root, &t.id).unwrap();
         assert!(list(&root).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Two new templates whose names slug identically must both survive; an
+    /// explicit id still edits that template in place.
+    #[test]
+    fn slug_colliding_template_names_do_not_overwrite_each_other() {
+        let root = crate::test_dir("templates-slug");
+        let _ = std::fs::remove_dir_all(&root);
+        let mk = |name: &str, note: &str| Template {
+            id: String::new(), name: name.into(), group: String::new(), tags: vec![],
+            note: note.into(), start_url: String::new(), proxy_id: String::new(), fields: Default::default(),
+        };
+        let a = upsert(&root, mk("A B", "first")).unwrap();
+        let b = upsert(&root, mk("A-B", "second")).unwrap();
+        assert_ne!(a.id, b.id, "distinct templates need distinct ids");
+        assert_eq!(list(&root).len(), 2);
+        assert_eq!(get(&root, &a.id).unwrap().note, "first");
+        assert_eq!(get(&root, &b.id).unwrap().note, "second");
+        // Creating another with the same name gets yet another id.
+        let c = upsert(&root, mk("A B", "third")).unwrap();
+        assert_eq!(list(&root).len(), 3);
+        assert_ne!(c.id, a.id);
+        // Explicit id replaces.
+        let edit = Template { id: a.id.clone(), note: "edited".into(), ..mk("A B", "") };
+        upsert(&root, edit).unwrap();
+        assert_eq!(list(&root).len(), 3);
+        assert_eq!(get(&root, &a.id).unwrap().note, "edited");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -302,6 +302,63 @@ pub fn locale_for_geo(country: Option<&str>, tz: &str) -> (String, Vec<String>) 
     ("en-US".into(), vec!["en-US".into(), "en".into()])
 }
 
+/// Country code -> IANA timezone, used when a proxy check measured a country but
+/// no clock. Mirrors COUNTRY_LOCALES so the clock and the locale never end up
+/// from two different places.
+const COUNTRY_TIMEZONES: &[(&str, &str)] = &[
+    ("RU", "Europe/Moscow"),
+    ("KZ", "Asia/Almaty"),
+    ("BY", "Europe/Minsk"),
+    ("UA", "Europe/Kyiv"),
+    ("DE", "Europe/Berlin"),
+    ("AT", "Europe/Vienna"),
+    ("CH", "Europe/Zurich"),
+    ("NL", "Europe/Amsterdam"),
+    ("GB", "Europe/London"),
+    ("IE", "Europe/Dublin"),
+    ("US", "America/New_York"),
+    ("CA", "America/Toronto"),
+    ("FR", "Europe/Paris"),
+    ("BE", "Europe/Brussels"),
+    ("ES", "Europe/Madrid"),
+    ("IT", "Europe/Rome"),
+    ("PL", "Europe/Warsaw"),
+    ("TR", "Europe/Istanbul"),
+    ("SE", "Europe/Stockholm"),
+    ("NO", "Europe/Oslo"),
+    ("DK", "Europe/Copenhagen"),
+    ("FI", "Europe/Helsinki"),
+    ("JP", "Asia/Tokyo"),
+    ("CN", "Asia/Shanghai"),
+    ("HK", "Asia/Hong_Kong"),
+    ("KR", "Asia/Seoul"),
+    ("IN", "Asia/Kolkata"),
+    ("BR", "America/Sao_Paulo"),
+    ("PT", "Europe/Lisbon"),
+    ("MX", "America/Mexico_City"),
+    ("AR", "America/Argentina/Buenos_Aires"),
+    ("AE", "Asia/Dubai"),
+    ("IL", "Asia/Jerusalem"),
+    ("ZA", "Africa/Johannesburg"),
+    ("AU", "Australia/Sydney"),
+    ("SG", "Asia/Singapore"),
+    ("ID", "Asia/Jakarta"),
+    ("VN", "Asia/Ho_Chi_Minh"),
+    ("TH", "Asia/Bangkok"),
+    ("CZ", "Europe/Prague"),
+    ("HU", "Europe/Budapest"),
+    ("RO", "Europe/Bucharest"),
+    ("GR", "Europe/Athens"),
+];
+
+pub fn timezone_for_geo(country: Option<&str>) -> Option<String> {
+    let cc = country.map(str::trim).filter(|c| c.len() == 2)?.to_ascii_uppercase();
+    COUNTRY_TIMEZONES
+        .iter()
+        .find(|(c, _)| *c == cc)
+        .map(|(_, tz)| tz.to_string())
+}
+
 /// Accept-list that pairs with one BCP-47 tag. Reuses the curated table so a
 /// manual `language` edit cannot leave `navigator.languages` disagreeing with
 /// `navigator.language` — a mismatch detectors read as automation.
@@ -458,6 +515,17 @@ fn draw_surfaces(rng: &mut Rng) -> Surfaces {
 }
 
 impl Profile {
+    /// Like `generate`, but for an explicit id: every seeded surface (and the
+    /// seed itself) derives from `id`, while the display name stays `name`.
+    /// Importers use this after de-duplicating ids, so two profiles with the
+    /// same display name do not share one fingerprint.
+    pub fn generate_with_id(id: &str, name: &str, chrome_version: &str) -> Self {
+        let mut p = Profile::generate(id, chrome_version);
+        p.id = id.to_string();
+        p.name = name.to_string();
+        p
+    }
+
     pub fn generate(name: &str, chrome_version: &str) -> Self {
         let id = slug(name);
         let seed = hash_str(&format!("{id}:{}", chrome_version));
@@ -635,9 +703,11 @@ impl Profile {
                 if v.is_empty() || v == "none" {
                     self.proxy = None;
                 } else {
-                    crate::proxies::ProxySpec::parse(v, "inline")
+                    // Stored normalised (`scheme://user:pass@host:port`): that
+                    // is the shape Proxy::parts and password encryption expect.
+                    let url = crate::proxies::normalize_url(v)
                         .map_err(|e| format!("invalid proxy: {e}"))?;
-                    self.proxy = Some(Proxy { url: v.to_string() });
+                    self.proxy = Some(Proxy { url });
                 }
                 self.proxy_id = None;
             }
@@ -1022,6 +1092,27 @@ mod tests {
         assert!(p.proxy.is_none());
         assert!(p.apply_field("proxy", "garbage").is_err());
         assert!(p.apply_field("proxy", "http://u:p@1.2.3.4:8080").is_ok());
+    }
+
+    /// Panel-style inline proxies (no scheme, colon-separated credentials) are
+    /// accepted by the parser, so what gets stored must be the full URL launch
+    /// code can actually use — otherwise Chrome silently goes direct.
+    #[test]
+    fn inline_proxy_formats_are_stored_as_usable_urls() {
+        for (input, want) in [
+            ("1.2.3.4:8080:alice:secret", "http://alice:secret@1.2.3.4:8080"),
+            ("alice:secret@1.2.3.4:8080", "http://alice:secret@1.2.3.4:8080"),
+            ("1.2.3.4:8080", "http://1.2.3.4:8080"),
+            ("socks5://1.2.3.4:1080", "socks5://1.2.3.4:1080"),
+            ("socks5://bob:pw@1.2.3.4:1080", "socks5://bob:pw@1.2.3.4:1080"),
+            ("http://u:pa:ss@1.2.3.4:8080", "http://u:pa:ss@1.2.3.4:8080"),
+        ] {
+            let mut p = Profile::generate("alpha", "159.0.0.0");
+            p.apply_field("proxy", input).unwrap_or_else(|e| panic!("{input}: {e}"));
+            let url = p.proxy.as_ref().unwrap().url.clone();
+            assert_eq!(url, want, "{input}");
+            assert!(p.proxy.as_ref().unwrap().parts().is_some(), "{input} stored unusable: {url}");
+        }
     }
 
     /// Values that come back from the GUI and the HTTP API never carry the TOTP

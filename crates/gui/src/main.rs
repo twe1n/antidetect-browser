@@ -36,7 +36,8 @@ fn opts(app: &App, headless: bool) -> Result<LaunchOptions, String> {
 /// proxies, settings and the tail of the audit log. One poll, one render.
 #[tauri::command]
 async fn bootstrap(app: State<'_, App>) -> Result<Value, String> {
-    app.live.reap();
+    // A dead browser's slot is cleared by its monitor thread only after the
+    // Session drop has sealed the profile; reap() used to race that seal.
     let mut setting = serde_json::to_value(settings::load(&app.root)).map_err(|e| e.to_string())?;
     // Report where the API really is, not where settings would put it: a
     // boot bind that failed must not leave the status line claiming "listening".
@@ -78,7 +79,8 @@ async fn bootstrap(app: State<'_, App>) -> Result<Value, String> {
 /// (no engine probe, no audit read, no profiles payload).
 #[tauri::command]
 async fn poll(app: State<'_, App>) -> Result<Value, String> {
-    app.live.reap();
+    // A dead browser's slot is cleared by its monitor thread only after the
+    // Session drop has sealed the profile; reap() used to race that seal.
     // Cheap change detector: names, sizes and mtimes of the files the
     // dashboard renders. No JSON parsing, no decryption, no audit read.
     let mut sig = String::new();
@@ -89,6 +91,9 @@ async fn poll(app: State<'_, App>) -> Result<Value, String> {
         }
     };
     stamp(&app.root.join("proxies.json"));
+    // Settings changed elsewhere (HTTP PATCH, a rotation, another process)
+    // must reach the form without waiting for a manual Reload.
+    stamp(&app.root.join("settings.json"));
     if let Ok(rd) = std::fs::read_dir(app.root.join("profiles")) {
         let mut names: Vec<_> = rd.flatten().map(|e| e.path()).collect();
         names.sort();
@@ -114,6 +119,39 @@ fn stop_bound_api(slot: &std::sync::Mutex<Option<api::Api>>) -> Option<u16> {
         a.stop.notify_one();
         a.port
     })
+}
+
+/// Apply a settings change to the live listener without restarting the app.
+/// The replacement port is probed BEFORE the old server is stopped, so a busy
+/// or invalid port leaves the working server alone. A same-port rebind retries
+/// briefly because the old accept loop releases the socket asynchronously.
+async fn rebind_api(c: &ApiCtl, s: &settings::Settings) -> Result<Option<u16>, String> {
+    if !s.api_enabled {
+        if let Some(old) = stop_bound_api(&c.slot) {
+            audit::record(&c.root, "api", "", "ok", &format!("stopped :{old}"));
+        }
+        return Ok(None);
+    }
+    if s.api_port != 0 {
+        std::net::TcpListener::bind(("127.0.0.1", s.api_port))
+            .map_err(|e| format!("port {}: {e}", s.api_port))?;
+    }
+    if let Some(old) = stop_bound_api(&c.slot) {
+        audit::record(&c.root, "api", "", "ok", &format!("stopped :{old}"));
+    }
+    let mut last = String::new();
+    for attempt in 0..20 {
+        match serve_api(&c.root, &c.live, &c.slot, &c.token).await {
+            Ok(port) => return Ok(Some(port)),
+            Err(e) => {
+                last = e;
+                if attempt < 19 {
+                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                }
+            }
+        }
+    }
+    Err(last)
 }
 
 fn engine_label(root: &std::path::Path) -> Value {
@@ -214,7 +252,7 @@ fn create_profile(
     if let Some(d) = dolphin {
         d.apply(&mut p).map_err(|e| format!("settings: {e}"))?;
     }
-    store::save(&app.root, &p)?;
+    store::create_new(&app.root, &p)?;
     audit::record(&app.root, "create", &p.id, "ok", &detail);
     Ok(p.redacted_json())
 }
@@ -303,7 +341,7 @@ fn create_profiles(
                 p.apply_field("proxy_id", id)?;
                 align_geo(&app.root, &mut p);
             }
-            store::save(&app.root, &p)
+            store::create_new(&app.root, &p)
         })();
         match one {
             Ok(()) => {
@@ -335,13 +373,18 @@ fn duplicate_profile(app: State<'_, App>, id: String, name: String) -> Result<Va
 
 #[tauri::command]
 fn set_field(app: State<'_, App>, id: String, field: String, value: String) -> Result<Value, String> {
-    let mut p = store::load(&app.root, &id)?;
-    // apply_field already realigns the locale on a timezone edit, and it knows
-    // not to stomp a locale the operator chose by hand. Doing it here too made
-    // the GUI silently override that choice.
-    p.apply_field(&field, &value)?;
-    store::save(&app.root, &p)?;
-    Ok(p.redacted_json())
+    let out = store::update(&app.root, &id, |p| {
+        // apply_field already realigns the locale on a timezone edit, and it knows
+        // not to stomp a locale the operator chose by hand. Doing it here too made
+        // the GUI silently override that choice.
+        p.apply_field(&field, &value)?;
+        if field == "proxy" || field == "proxy_id" {
+            align_geo(&app.root, p);
+        }
+        Ok(p.redacted_json())
+    })?;
+    audit::record(&app.root, "update", &id, "ok", &format!("{field} edited"));
+    Ok(out)
 }
 
 /// Save the Dolphin-style editor for an existing profile. `d` is the JSON
@@ -355,29 +398,36 @@ fn save_dolphin(
     d: Option<Value>,
     pairs: Option<Vec<(String, String)>>,
 ) -> Result<Value, String> {
-    let mut p = store::load(&app.root, &id)?;
-    let before = (p.proxy_id.clone(), p.proxy.as_ref().map(|x| x.url.clone()));
-    for (k, v) in pairs.unwrap_or_default() {
-        p.apply_field(&k, &v)?;
-    }
-    if let Some(raw) = d {
-        // An edit form never sees the stored cookie jar. Only replace it when
-        // the caller explicitly sent a `cookies` key; otherwise keep it.
-        let cookies_sent = raw.get("cookies").is_some();
-        let mut dv: antidetect_core::dolphin::Dolphin =
-            serde_json::from_value(raw).map_err(|e| format!("settings: {e}"))?;
-        if !cookies_sent {
-            dv.cookies = p.dx().cookies;
+    // The form never sends the stored cookie jar back; if it did (an older UI),
+    // a load-then-save through `update` still sees the current jar, so compare
+    // against what was sent and refuse to replace the jar with a blank.
+    let out = store::update(&app.root, &id, |p| {
+        let before = (p.proxy_id.clone(), p.proxy.as_ref().map(|x| x.url.clone()));
+        for (k, v) in pairs.clone().unwrap_or_default() {
+            p.apply_field(&k, &v)?;
         }
-        dv.apply(&mut p)?;
-        let after = (p.proxy_id.clone(), p.proxy.as_ref().map(|x| x.url.clone()));
-        if after != before && p.dx().timezone_mode == "auto" {
-            align_geo(&app.root, &mut p);
+        if (p.proxy_id.clone(), p.proxy.as_ref().map(|x| x.url.clone())) != before {
+            align_geo(&app.root, p);
         }
-    }
-    store::save(&app.root, &p)?;
+        if let Some(raw) = d.clone() {
+            // An edit form never sees the stored cookie jar. Only replace it when
+            // the caller explicitly sent a `cookies` key; otherwise keep it.
+            let cookies_sent = raw.get("cookies").is_some();
+            let mut dv: antidetect_core::dolphin::Dolphin =
+                serde_json::from_value(raw).map_err(|e| format!("settings: {e}"))?;
+            if !cookies_sent {
+                dv.cookies = p.dx().cookies;
+            }
+            dv.apply(p)?;
+            let after = (p.proxy_id.clone(), p.proxy.as_ref().map(|x| x.url.clone()));
+            if after != before && p.dx().timezone_mode == "auto" {
+                align_geo(&app.root, p);
+            }
+        }
+        Ok(p.redacted_json())
+    })?;
     audit::record(&app.root, "update", &id, "ok", "dolphin editor");
-    Ok(p.redacted_json())
+    Ok(out)
 }
 
 /// Export a profile in the Dolphin-compatible JSON shape for the clipboard.
@@ -445,21 +495,22 @@ fn geo_for(root: &std::path::Path, p: &Profile) -> Option<(String, String, Strin
 /// because an operator can change a proxy after the check was taken.
 #[tauri::command]
 fn sync_geo(app: State<'_, App>, id: String) -> Result<Value, String> {
-    let mut p = store::load(&app.root, &id)?;
-    // Distinguish "no proxy" from "proxy unchecked": the first is a misclick,
-    // and telling the operator to run a check they cannot run is a dead end.
-    if p.proxy_id.is_none() && p.proxy.is_none() {
-        return Err("This profile uses a direct connection — there is no proxy exit to sync to.".into());
-    }
-    let (tz, lang, langs) = geo_for(&app.root, &p).ok_or(
-        "This profile's proxy has no measured exit yet — run Check on it first.",
-    )?;
-    p.timezone = tz.clone();
-    p.language = lang;
-    p.languages = langs.split(',').map(str::to_string).collect();
-    store::save(&app.root, &p)?;
-    audit::record(&app.root, "geo", &id, "ok", &format!("{tz} / {}", p.language));
-    Ok(p.redacted_json())
+    let (out, tz, lang) = store::update(&app.root, &id, |p| {
+        // Distinguish "no proxy" from "proxy unchecked": the first is a misclick,
+        // and telling the operator to run a check they cannot run is a dead end.
+        if p.proxy_id.is_none() && p.proxy.is_none() {
+            return Err("This profile uses a direct connection — there is no proxy exit to sync to.".into());
+        }
+        let (tz, lang, langs) = geo_for(&app.root, p).ok_or(
+            "This profile's proxy has no measured exit yet — run Check on it first.",
+        )?;
+        p.timezone = tz.clone();
+        p.language = lang.clone();
+        p.languages = langs.split(',').map(str::to_string).collect();
+        Ok((p.redacted_json(), tz, lang))
+    })?;
+    audit::record(&app.root, "geo", &id, "ok", &format!("{tz} / {lang}"));
+    Ok(out)
 }
 
 #[tauri::command]
@@ -583,6 +634,7 @@ fn backup_data(app: State<'_, App>, path: Option<String>) -> Result<Value, Strin
 
 #[tauri::command]
 fn restore_data(app: State<'_, App>, path: String, overwrite: Option<bool>) -> Result<Value, String> {
+    no_live_browsers(&app.root, &app.live, "restoring a backup")?;
     let r = antidetect_core::backup::restore(&app.root, std::path::Path::new(&path), overwrite.unwrap_or(false))?;
     audit::record(&app.root, "restore", "", "ok", &path);
     Ok(r)
@@ -644,9 +696,6 @@ fn template_save(app: State<'_, App>, tpl: antidetect_core::templates::Template)
 fn template_remove(app: State<'_, App>, id: String) -> Result<(), String> {
     antidetect_core::templates::remove(&app.root, &id)
 }
-
-/// Create one profile from a template and optionally save its live fields back
-/// as a template ("save as template" in the drawer).
 
 /* ------------------------------------------------------------------ scheduler */
 
@@ -880,12 +929,12 @@ async fn perf_check(app: State<'_, App>, id: String, samples: Option<usize>) -> 
 
 #[tauri::command]
 fn add_proxy(app: State<'_, App>, input: String, label: String, group: String) -> Result<proxies::ProxySpec, String> {
-    proxies::add(&app.root, &input, &label, &group)
+    proxies::add(&app.root, &input, &label, &group).map(|s| s.redacted_spec())
 }
 
 #[tauri::command]
 fn edit_proxy(app: State<'_, App>, id: String, input: String, label: String, group: String) -> Result<proxies::ProxySpec, String> {
-    proxies::edit(&app.root, &id, &input, Some(&label), Some(&group))
+    proxies::edit(&app.root, &id, &input, Some(&label), Some(&group)).map(|s| s.redacted_spec())
 }
 
 #[tauri::command]
@@ -986,15 +1035,15 @@ async fn cookies_import(app: State<'_, App>, id: String, path: String) -> Result
 /// Re-encrypting every sealed file while a browser holds those files open
 /// either fails mid-way or leaves the running browser with a key that is
 /// about to change. Refuse instead asking the operator to close browsers.
-fn no_live_browsers(app: &App, what: &str) -> Result<(), String> {
-    let live = sessions::all_live(&app.root, &app.live);
-    let launching = app.live.launching();
-    if live.is_empty() && launching.is_empty() {
+fn no_live_browsers(root: &std::path::Path, live: &sessions::Manager, what: &str) -> Result<(), String> {
+    let running = sessions::all_live(root, live);
+    let launching = live.launching();
+    if running.is_empty() && launching.is_empty() {
         return Ok(());
     }
     Err(format!(
         "Stop all browsers before {what} ({} running{}).",
-        live.len(),
+        running.len(),
         if launching.is_empty() { String::new() } else { format!(", {} launching", launching.len()) }
     ))
 }
@@ -1004,7 +1053,7 @@ fn vault_enable(app: State<'_, App>, password: String) -> Result<Value, String> 
     if password.len() < 6 {
         return Err("master password must be at least 6 characters".into());
     }
-    no_live_browsers(&app, "enabling the master password")?;
+    no_live_browsers(&app.root, &app.live, "enabling the master password")?;
     let out = antidetect_core::vault::master_enable(&app.root, &password)?;
     // Keep the key in this process, not in an env var: children never inherit
     // it, and the next GUI start asks for the password again.
@@ -1015,7 +1064,7 @@ fn vault_enable(app: State<'_, App>, password: String) -> Result<Value, String> 
 
 #[tauri::command]
 fn vault_disable(app: State<'_, App>, password: String) -> Result<Value, String> {
-    no_live_browsers(&app, "disabling the master password")?;
+    no_live_browsers(&app.root, &app.live, "disabling the master password")?;
     let out = antidetect_core::vault::master_disable(&app.root, &password)?;
     antidetect_core::vault::lock();
     audit::record(&app.root, "vault", "", "ok", "master password disabled");
@@ -1029,30 +1078,67 @@ fn vault_unlock(app: State<'_, App>, password: String) -> Result<Value, String> 
     Ok(json!({ "unlocked": true }))
 }
 
+/// Apply only the fields present in a settings patch. Shared by the Tauri
+/// command and HTTP PATCH so neither can revert a field it did not touch.
+fn apply_settings_patch(s: &mut settings::Settings, body: &Value) -> Result<bool, String> {
+    let mut token_changed = false;
+    if let Some(v) = body.get("headless_default").and_then(Value::as_bool) {
+        s.headless_default = v;
+    }
+    if let Some(v) = body.get("max_concurrent").and_then(Value::as_u64) {
+        // 0 means unlimited; anything huge would also be accepted but is never
+        // intended. Keep the same cap the API and the CLI enforce.
+        s.max_concurrent = (v as usize).min(500);
+    }
+    if let Some(v) = body.get("backup_keep").and_then(Value::as_u64) {
+        s.backup_keep = (v as usize).min(1000);
+    }
+    if let Some(v) = body.get("encrypt_profile_data").and_then(Value::as_bool) {
+        s.encrypt_profile_data = v;
+    }
+    if let Some(v) = body.get("keep_logs").and_then(Value::as_bool) {
+        s.keep_logs = v;
+    }
+    if let Some(v) = body.get("api_enabled").and_then(Value::as_bool) {
+        s.api_enabled = v;
+    }
+    if let Some(v) = body.get("api_port").and_then(Value::as_u64) {
+        if v < 1024 || v > 65535 {
+            return Err("api_port must be between 1024 and 65535".into());
+        }
+        s.api_port = v as u16;
+    }
+    if let Some(v) = body.get("api_token").and_then(Value::as_str) {
+        let v = v.trim();
+        if v.len() < 16 {
+            return Err("api_token must be at least 16 characters".into());
+        }
+        if body.get("api_token").and_then(Value::as_str).map(str::trim).is_some_and(|t| t != v) {
+            return Err("api_token must not have leading or trailing whitespace".into());
+        }
+        token_changed = s.api_token != v;
+        s.api_token = v.to_string();
+    }
+    Ok(token_changed)
+}
+
 #[tauri::command]
-async fn save_settings(app: State<'_, App>, s: settings::Settings) -> Result<settings::Settings, String> {
-    let mut s = s;
-    if s.api_token.trim().len() < 16 {
-        s.api_token = settings::token();
-    }
-    if s.api_port < 1024 {
-        return Err("API port must be >= 1024".into());
-    }
-    // 0 means unlimited; anything huge would also be accepted but is never
-    // intended. Keep the same cap the API and the CLI enforce.
-    if s.max_concurrent > 500 {
-        s.max_concurrent = 500;
-    }
-    settings::save(&app.root, &s)?;
+async fn save_settings(app: State<'_, App>, s: Value) -> Result<settings::Settings, String> {
+    let (token_changed, saved) = settings::update(&app.root, |cur| {
+        let token_changed = apply_settings_patch(cur, &s)?;
+        Ok((token_changed, cur.clone()))
+    })?;
     // The running API reads this cell per request; without the update a saved
     // token edit would only take effect after a restart.
-    if let Ok(mut t) = app.api_token.write() {
-        *t = s.api_token.clone();
+    if token_changed {
+        if let Ok(mut t) = app.api_token.write() {
+            *t = saved.api_token.clone();
+        }
     }
     // Reconcile the listener with the saved toggle: turning it off really
     // stops the port; a port change restarts it; enabling starts it.
     let bound = api_bound(&app);
-    let want = s.api_enabled.then(|| if s.api_port == 0 { 0 } else { s.api_port });
+    let want = saved.api_enabled.then(|| if saved.api_port == 0 { 0 } else { saved.api_port });
     let matched = match (bound, want) {
         (Some(p), Some(w)) => w == 0 || p == w,
         (None, None) => true,
@@ -1062,24 +1148,25 @@ async fn save_settings(app: State<'_, App>, s: settings::Settings) -> Result<set
         if let Some(old) = stop_bound_api(&app.api) {
             audit::record(&app.root, "api", "", "ok", &format!("stopped :{old}"));
         }
-        if s.api_enabled {
+        if saved.api_enabled {
             serve_api(&app.root, &app.live, &app.api, &app.api_token).await?;
         }
     }
-    Ok(s)
+    Ok(saved)
 }
 
 #[tauri::command]
 fn rotate_token(app: State<'_, App>) -> Result<String, String> {
-    let mut s = settings::load(&app.root);
-    s.api_token = settings::token();
-    settings::save(&app.root, &s)?;
+    let token = settings::update(&app.root, |s| {
+        s.api_token = settings::token();
+        Ok(s.api_token.clone())
+    })?;
     // Live rotation: the already-running API checks this cell on every request,
     // so the old token stops working and the new one works immediately.
     if let Ok(mut t) = app.api_token.write() {
-        *t = s.api_token.clone();
+        *t = token.clone();
     }
-    Ok(s.api_token)
+    Ok(token)
 }
 
 #[tauri::command]
@@ -1087,22 +1174,28 @@ async fn start_api(app: State<'_, App>) -> Result<u16, String> {
     serve_api(&app.root, &app.live, &app.api, &app.api_token).await
 }
 
-async fn serve_api(
-    root: &std::path::Path,
-    live: &sessions::Manager,
-    slot: &std::sync::Mutex<Option<api::Api>>,
-    token: &std::sync::Arc<std::sync::RwLock<String>>,
-) -> Result<u16, String> {
+/// Boxed because the HTTP `PATCH /settings` route can rebind the listener from
+/// inside the server's own handler: the future is recursive, and an opaque
+/// `async fn` future cannot prove `Send` across that cycle.
+fn serve_api<'a>(
+    root: &'a std::path::Path,
+    live: &'a sessions::Manager,
+    slot: &'a std::sync::Arc<std::sync::Mutex<Option<api::Api>>>,
+    token: &'a std::sync::Arc<std::sync::RwLock<String>>,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<u16, String>> + Send + 'a>> {
+    Box::pin(async move {
     if let Some(port) = slot.lock().ok().and_then(|g| g.as_ref().map(|a| a.port)) {
         return Ok(port);
     }
     let s = settings::load(root);
     let api_root = root.to_path_buf();
     let api_live = live.clone();
+    let ctl = ApiCtl { root: root.to_path_buf(), live: live.clone(), slot: slot.clone(), token: token.clone() };
     let api = api::serve(s, token.clone(), move |method, segs, body| {
         let root = api_root.clone();
         let live = api_live.clone();
-        Box::pin(async move { api_route(&root, &live, method, segs, body).await })
+        let ctl = ctl.clone();
+        Box::pin(async move { api_route_ctl(&root, &live, Some(&ctl), method, segs, body).await })
     })
     .await?;
     let port = api.port;
@@ -1111,14 +1204,37 @@ async fn serve_api(
     }
     audit::record(root, "api", "", "ok", &format!("listening on 127.0.0.1:{port}"));
     Ok(port)
+    })
+}
+
+/// Handles the running HTTP server needs so `PATCH /settings` can rotate the
+/// token cell and rebind the listener instead of only writing the file.
+#[derive(Clone)]
+struct ApiCtl {
+    root: std::path::PathBuf,
+    live: sessions::Manager,
+    slot: std::sync::Arc<std::sync::Mutex<Option<api::Api>>>,
+    token: std::sync::Arc<std::sync::RwLock<String>>,
 }
 
 /// Route table shared by the local API. Reads the store, so UI and API can never
 /// disagree about what exists; launch/stop go through the same `Manager` the UI
 /// uses, so a profile cannot be started twice from two places.
+#[cfg(test)]
 async fn api_route(
     root: &std::path::Path,
     live: &sessions::Manager,
+    method: &str,
+    segs: &[String],
+    body: &Value,
+) -> Result<Value, String> {
+    api_route_ctl(root, live, None, method, segs, body).await
+}
+
+async fn api_route_ctl(
+    root: &std::path::Path,
+    live: &sessions::Manager,
+    ctl: Option<&ApiCtl>,
     method: &str,
     segs: &[String],
     body: &Value,
@@ -1171,7 +1287,7 @@ async fn api_route(
                 p.proxy_id = Some(pid.to_string());
                 align_geo(root, &mut p);
             }
-            store::save(root, &p)?;
+            store::create_new(root, &p)?;
             audit::record(root, "create", &p.id, "ok", "via api");
             Ok(p.redacted_json())
         }
@@ -1232,28 +1348,29 @@ async fn api_route(
             sessions::tile_all(root, live, cascade).await
         }
         ("PATCH", "profiles", 2) => {
-            let mut p = store::load(root, id)?;
             let obj = body.as_object().ok_or("body must be an object")?;
-            let before = (p.proxy_id.clone(), p.proxy.as_ref().map(|x| x.url.clone()));
-            for (k, v) in obj {
-                let s = match v {
-                    Value::String(s) => s.clone(),
-                    other => other.to_string(),
-                };
-                if let Err(e) = p.apply_field(k, &s) {
-                    return Err(format!("{k}: {e}"));
+            let out = store::update(root, id, |p| {
+                let before = (p.proxy_id.clone(), p.proxy.as_ref().map(|x| x.url.clone()));
+                for (k, v) in obj {
+                    let s = match v {
+                        Value::String(s) => s.clone(),
+                        other => other.to_string(),
+                    };
+                    if let Err(e) = p.apply_field(k, &s) {
+                        return Err(format!("{k}: {e}"));
+                    }
                 }
-            }
-            // Realign only when the proxy actually changed, matching the GUI
-            // picker (which writes proxy_id solely on a real change): echoing
-            // the current value back must not silently rewrite clock/locale.
-            let after = (p.proxy_id.clone(), p.proxy.as_ref().map(|x| x.url.clone()));
-            if after != before {
-                align_geo(root, &mut p);
-            }
-            store::save(root, &p)?;
+                // Realign only when the proxy actually changed, matching the GUI
+                // picker (which writes proxy_id solely on a real change): echoing
+                // the current value back must not silently rewrite clock/locale.
+                let after = (p.proxy_id.clone(), p.proxy.as_ref().map(|x| x.url.clone()));
+                if after != before {
+                    align_geo(root, p);
+                }
+                Ok(p.redacted_json())
+            })?;
             audit::record(root, "update", id, "ok", "via api");
-            Ok(p.redacted_json())
+            Ok(out)
         }
         // Clone a profile (fingerprint + settings, fresh data dir, no cookies
         // or extensions) — same rules as the GUI button.
@@ -1278,7 +1395,11 @@ async fn api_route(
         ("GET", "profiles", 3) if action == "logs" => {
             let n = body
                 .get("lines")
-                .and_then(Value::as_u64)
+                .and_then(|v| match v {
+                    Value::Number(n) => n.as_u64(),
+                    Value::String(t) => t.trim().parse::<u64>().ok(),
+                    _ => None,
+                })
                 .map(|v| v.clamp(1, 500) as usize)
                 .unwrap_or(60);
             let text = antidetect_core::launch::read_launch_log(root, id, n)
@@ -1387,13 +1508,13 @@ async fn api_route(
             let input = body.get("input").and_then(Value::as_str).ok_or("body needs {input}")?;
             let label = body.get("label").and_then(Value::as_str).unwrap_or("");
             let group = body.get("group").and_then(Value::as_str).unwrap_or("");
-            Ok(json!(proxies::add(root, input, label, group)?))
+            Ok(json!(proxies::add(root, input, label, group)?.redacted_spec()))
         }
         ("PATCH", "proxies", 2) => {
             let input = body.get("input").and_then(Value::as_str).ok_or("body needs {input}")?;
             let label = body.get("label").and_then(Value::as_str);
             let group = body.get("group").and_then(Value::as_str);
-            Ok(json!(proxies::edit(root, id, input, label, group)?))
+            Ok(json!(proxies::edit(root, id, input, label, group)?.redacted_spec()))
         }
         ("DELETE", "proxies", 2) => {
             let detached = proxies::remove_detaching(root, id)?;
@@ -1481,6 +1602,7 @@ async fn api_route(
             Ok(info)
         }
         ("POST", "restore", 1) => {
+            no_live_browsers(root, live, "restoring a backup")?;
             let path = body.get("path").and_then(Value::as_str).ok_or("body needs {path}")?;
             let overwrite = body.get("overwrite").and_then(Value::as_bool).unwrap_or(false);
             let r = antidetect_core::backup::restore(root, std::path::Path::new(path), overwrite)?;
@@ -1558,55 +1680,62 @@ async fn api_route(
                 "api_enabled": s.api_enabled,
                 "api_port": s.api_port,
                 "max_concurrent": s.max_concurrent,
+                "backup_keep": s.backup_keep,
+                "keep_logs": s.keep_logs,
                 "encrypt_profile_data": s.encrypt_profile_data,
                 "master_password": antidetect_core::vault::master_enabled(root),
             }))
         }
         ("PATCH", "settings", 1) => {
-            let mut s = settings::load(root);
-            let before = (s.api_enabled, s.api_port);
-            if let Some(v) = body.get("headless_default").and_then(Value::as_bool) {
-                s.headless_default = v;
-            }
-            if let Some(v) = body.get("max_concurrent").and_then(Value::as_u64) {
-                s.max_concurrent = (v as usize).min(500);
-            }
-            if let Some(v) = body.get("encrypt_profile_data").and_then(Value::as_bool) {
-                s.encrypt_profile_data = v;
-            }
-            if let Some(v) = body.get("keep_logs").and_then(Value::as_bool) {
-                s.keep_logs = v;
-            }
-            if let Some(v) = body.get("api_enabled").and_then(Value::as_bool) {
-                s.api_enabled = v;
-            }
-            if let Some(v) = body.get("api_port").and_then(Value::as_u64) {
-                if v < 1024 || v > 65535 {
-                    return Err("api_port must be between 1024 and 65535".into());
-                }
-                s.api_port = v as u16;
-            }
-            let mut token_changed = false;
-            if let Some(v) = body.get("api_token").and_then(Value::as_str) {
-                if v.len() < 16 {
-                    return Err("api_token must be at least 16 characters".into());
-                }
-                token_changed = s.api_token != v;
-                s.api_token = v.to_string();
-            }
-            settings::save(root, &s)?;
+            let (token_changed, s, before) = settings::update(root, |s| {
+                let before = (s.api_enabled, s.api_port);
+                let token_changed = apply_settings_patch(s, body)?;
+                Ok((token_changed, s.clone(), before))
+            })?;
             audit::record(root, "settings", "", "ok", "via api");
-            // The API cannot rebind its own listener or swap its own token cell
-            // from inside a request (that cell lives in the GUI). The caller
-            // restarts the app; say so instead of pretending it applied.
-            let restart_required = before != (s.api_enabled, s.api_port) || token_changed;
+            let mut restart_required = false;
+            let mut api_bound_now: Option<u16> = None;
+            if token_changed {
+                // The running server reads this cell on every request, so a new
+                // token applies immediately — and the request that made the
+                // change is already past the auth check.
+                if let Some(c) = ctl {
+                    if let Ok(mut t) = c.token.write() {
+                        *t = s.api_token.clone();
+                    }
+                    restart_required = false;
+                } else {
+                    restart_required = true;
+                }
+            }
+            if before != (s.api_enabled, s.api_port) {
+                if let Some(c) = ctl {
+                    match rebind_api(c, &s).await {
+                        Ok(bound) => {
+                            api_bound_now = bound;
+                            restart_required = false;
+                        }
+                        Err(e) => {
+                            audit::record(root, "api", "", "fail", &format!("rebind: {e}"));
+                            return Err(format!("settings saved, but the API could not be rebound: {e}"));
+                        }
+                    }
+                } else {
+                    // No control handle (bare route tests / no GUI): the caller
+                    // has to restart the app for the new listener settings.
+                    restart_required = true;
+                }
+            }
             Ok(json!({
                 "headless_default": s.headless_default,
                 "max_concurrent": s.max_concurrent,
                 "encrypt_profile_data": s.encrypt_profile_data,
                 "keep_logs": s.keep_logs,
+                "backup_keep": s.backup_keep,
                 "api_enabled": s.api_enabled,
                 "api_port": s.api_port,
+                "api_bound": api_bound_now,
+                "token_changed": token_changed,
                 "restart_required": restart_required,
             }))
         }
@@ -1722,6 +1851,45 @@ mod api_tests {
         let e = rt.block_on(api_route(&root, &live, "POST", &segs(&["vault", "enable"]), &json!({ "password": "short" }))).unwrap_err();
         assert!(e.contains("password"), "{e}");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn settings_patch_only_touches_named_fields() {
+        let mut s = settings::Settings::default();
+        s.api_port = 4010;
+        s.api_token = "keep-token-0123456789abcdef".into();
+        s.backup_keep = 10;
+        s.keep_logs = true;
+
+        // A PATCH that only mentions the toggle keeps port/token/backup_keep.
+        let changed = apply_settings_patch(&mut s, &json!({ "api_enabled": true })).unwrap();
+        assert!(!changed);
+        assert!(s.api_enabled);
+        assert_eq!(s.api_port, 4010);
+        assert_eq!(s.api_token, "keep-token-0123456789abcdef");
+        assert_eq!(s.backup_keep, 10);
+        assert!(s.keep_logs);
+
+        // Limits and validation match the API: max_concurrent capped at 500,
+        // backup_keep capped at 1000, bad port/token refused without mutating
+        // later fields.
+        let changed = apply_settings_patch(
+            &mut s,
+            &json!({ "max_concurrent": 9000, "backup_keep": 5000, "keep_logs": false }),
+        )
+        .unwrap();
+        assert!(!changed);
+        assert_eq!(s.max_concurrent, 500);
+        assert_eq!(s.backup_keep, 1000);
+        assert!(!s.keep_logs);
+        assert!(apply_settings_patch(&mut s, &json!({ "api_port": 80 })).is_err());
+        assert_eq!(s.api_port, 4010);
+
+        // A new token reports the change so the live cell is updated.
+        let changed =
+            apply_settings_patch(&mut s, &json!({ "api_token": "next-token-0123456789abcdef" })).unwrap();
+        assert!(changed);
+        assert_eq!(s.api_token, "next-token-0123456789abcdef");
     }
 
     #[test]

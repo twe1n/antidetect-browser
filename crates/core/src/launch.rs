@@ -540,8 +540,15 @@ fn heal_placeholder_version(p: &mut Profile, engine: &Path, root: &Path) -> bool
     let old = p.chrome_version.clone();
     p.set_chrome_version(&real);
     trace(&format!("healed UA version {old} -> {real}"));
-    if let Err(e) = crate::store::save(root, p) {
-        trace(&format!("healed {} but could not save it: {e}", p.id));
+    // Persist only the version fields on a fresh on-disk copy under the store
+    // lock: saving our whole (possibly stale) copy here could overwrite an edit
+    // landed while the browser was starting.
+    let (id, version) = (p.id.clone(), real.clone());
+    if let Err(e) = crate::store::update(root, &id, |q| {
+        q.set_chrome_version(&version);
+        Ok(())
+    }) {
+        trace(&format!("healed {id} but could not save it: {e}"));
     }
     true
 }
@@ -869,10 +876,15 @@ pub async fn launch(p: &Profile, opts: &LaunchOptions) -> Result<Session, String
     };
     append_launch_log(&opts.root, &p.id, &format!("cdp ready after {}ms", t0.elapsed().as_millis()));
     trace(&format!("cdp at {ws}"));
-    let port = std::fs::read_to_string(user_data.join("DevToolsActivePort"))
-        .ok()
-        .and_then(|t| t.lines().next().and_then(|l| l.trim().parse::<u16>().ok()))
-        .unwrap_or(0);
+    // `ws` is the URL Chrome actually answered on (wait_for_browser_in reads
+    // the file fresh each attempt), so take the port from it rather than
+    // re-reading a file that Chrome may be rewriting at this instant.
+    let port = ws_port(&ws).unwrap_or_else(|| {
+        std::fs::read_to_string(user_data.join("DevToolsActivePort"))
+            .ok()
+            .and_then(|t| t.lines().next().and_then(|l| l.trim().parse::<u16>().ok()))
+            .unwrap_or(0)
+    });
     let cdp = match Cdp::connect(&ws).await {
         Ok(c) => c,
         Err(e) => {
@@ -906,30 +918,46 @@ pub async fn launch(p: &Profile, opts: &LaunchOptions) -> Result<Session, String
         // first navigation. Cleared from profile.json after a successful apply.
         let jar = p.dx().cookies;
         if !jar.trim().is_empty() {
-            let vals: Vec<Value> = match serde_json::from_str::<Value>(&jar) {
-                Ok(Value::Array(a)) => a,
-                Ok(v) => v.get("cookies").and_then(Value::as_array).cloned().unwrap_or_default(),
-                Err(_) => Vec::new(),
+            let (vals, parse_err): (Vec<Value>, Option<String>) = match serde_json::from_str::<Value>(&jar) {
+                Ok(Value::Array(a)) => (a, None),
+                Ok(v) => match v.get("cookies").and_then(Value::as_array).cloned() {
+                    Some(a) => (a, None),
+                    None => (Vec::new(), Some("cookie jar has neither an array nor a cookies array".to_string())),
+                },
+                Err(e) => (Vec::new(), Some(format!("cookie jar is not valid JSON: {e}"))),
             };
+            if let Some(why) = &parse_err {
+                append_launch_log(&opts.root, &p.id, &format!("cookie seed skipped: {why}"));
+            }
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
             let ready: Vec<Value> = vals.iter().filter_map(|c| crate::sessions::normalize_cookie(c, now)).collect();
-            if !ready.is_empty() {
-                if let Err(e) = cdp.call(Some(&page_session), "Network.setCookies", json!({ "cookies": ready })).await {
-                    append_launch_log(&opts.root, &p.id, &format!("cookie seed skipped: {e}"));
-                } else {
-                    append_launch_log(&opts.root, &p.id, &format!("seeded {} cookies", ready.len()));
-                    // One-shot: keep the jar encrypted on disk until Chrome has
-                    // accepted it, then drop it so a later launch does not
-                    // re-seed stale values over the live session.
-                    if let Ok(mut saved) = crate::store::load(&opts.root, &p.id) {
-                        if let Some(d) = saved.dolphin.as_mut() {
-                            if !d.cookies.is_empty() {
+            let seed_err: Option<String> = if vals.is_empty() && parse_err.is_none() {
+                None
+            } else if ready.is_empty() {
+                Some(parse_err.unwrap_or_else(|| "cookie jar had no usable cookies (name/value/domain missing)".into()))
+            } else {
+                match cdp.call(Some(&page_session), "Network.setCookies", json!({ "cookies": ready })).await {
+                    Err(e) => Some(e),
+                    Ok(_) => {
+                        append_launch_log(&opts.root, &p.id, &format!("seeded {} cookies", ready.len()));
+                        // One-shot: keep the jar encrypted on disk until Chrome has
+                        // accepted it, then drop it so a later launch does not
+                        // re-seed stale values over the live session.
+                        // Patch only the cookie jar of the file as it is now:
+                        // a load→save would clobber an edit made while Chrome
+                        // was starting (the reason store::update exists).
+                        let _ = crate::store::update(&opts.root, &p.id, |saved| {
+                            if let Some(d) = saved.dolphin.as_mut() {
                                 d.cookies.clear();
-                                let _ = crate::store::save(&opts.root, &saved);
                             }
-                        }
+                            Ok(())
+                        });
+                        None
                     }
                 }
+            };
+            if let Some(e) = seed_err {
+                append_launch_log(&opts.root, &p.id, &format!("cookie seed skipped: {e}"));
             }
         }
         cdp.call(
@@ -1119,6 +1147,13 @@ async fn setup_tab(cdp: &mut Cdp, session: &str, p: &Profile) -> Result<(), Stri
     Ok(())
 }
 
+
+/// Port part of `ws://127.0.0.1:<port>/...`.
+fn ws_port(ws: &str) -> Option<u16> {
+    let rest = ws.strip_prefix("ws://")?;
+    let host_port = rest.split('/').next()?;
+    host_port.rsplit(':').next()?.parse().ok()
+}
 
 /// Chrome writes the chosen port to `DevToolsActivePort` (line 1: port) and may
 /// rewrite it when an internal service restarts; always poll the file fresh.
@@ -1391,6 +1426,7 @@ mod tests {
         std::fs::write(exe.parent().unwrap().join("chrome-version.txt"), "159.0.8154.107\n").unwrap();
 
         let mut p = Profile::generate("cold-2", "159.0.0.0");
+        crate::store::create_new(&tmp, &p).unwrap();
         assert!(p.chrome_version.ends_with(".0.0.0"), "{}", p.chrome_version);
         assert!(heal_placeholder_version(&mut p, &exe, &tmp), "a placeholder must be healed");
         assert_eq!(p.chrome_version, "159.0.8154.107");

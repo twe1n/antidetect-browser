@@ -43,16 +43,30 @@ fn profile_health(root: &Path) -> Value {
 }
 
 /// Delete profile directories that have no `profile.json` (orphans from an
-/// interrupted remove/create). Only called with explicit consent (`doctor --fix`
-/// or the GUI button); returns the removed ids.
+/// interrupted remove). Only called with explicit consent (`doctor --fix` or the
+/// GUI button); returns the removed ids.
+///
+/// An EMPTY directory is never deleted: `store::save` creates `profiles/<id>`
+/// before writing `profile.json`, so an empty dir may be a profile mid-creation.
+/// A genuinely abandoned one stays reported by `check` and can be removed by
+/// hand. Real orphans carry browser data (at least a `chrome` subdirectory).
 pub fn fix_orphans(root: &Path) -> Vec<String> {
     let before = profile_health(root);
-    let removed: Vec<String> = before["orphans"]
+    let candidates: Vec<String> = before["orphans"]
         .as_array()
         .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
         .unwrap_or_default();
-    for id in &removed {
-        let _ = std::fs::remove_dir_all(root.join("profiles").join(id));
+    let mut removed = Vec::new();
+    for id in candidates {
+        let dir = root.join("profiles").join(&id);
+        let non_empty = std::fs::read_dir(&dir).map(|mut d| d.next().is_some()).unwrap_or(false);
+        if !non_empty {
+            continue;
+        }
+        // Err: still locked or already gone: leave it for the next run.
+        if std::fs::remove_dir_all(&dir).is_ok() {
+            removed.push(id);
+        }
     }
     removed
 }

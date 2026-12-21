@@ -356,9 +356,12 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             if let Some(i) = args.iter().position(|a| a == "--proxy") {
                 let url = args.get(i + 1).ok_or("--proxy needs a URL")?;
-                p.proxy = Some(profile::Proxy { url: url.clone() });
+                // Validate and normalise through the one field setter the GUI
+                // uses: an unparseable URL would otherwise launch direct.
+                p.apply_field("proxy", url)?;
             }
-            store::save(&root, &p)?;
+            store::create_new(&root, &p)?;
+            antidetect_core::audit::record(&root, "create", &p.id, "ok", name);
             println!("{}", serde_json::to_string_pretty(&p.redacted_json()).map_err(|e| e.to_string())?);
         }
         "list" => {
@@ -385,19 +388,33 @@ fn run(args: &[String]) -> Result<(), String> {
             let id = args.get(1).ok_or("set needs an id")?;
             let field = args.get(2).ok_or("set needs a field")?;
             let value = args.get(3).ok_or("set needs a value")?;
-            let mut p = store::load(&root, id)?;
-            p.apply_field(field, value)?;
-            store::save(&root, &p)?;
+            store::update(&root, id, |p| {
+                let before = (p.proxy_id.clone(), p.proxy.as_ref().map(|x| x.url.clone()));
+                p.apply_field(field, value)?;
+                if (field == "proxy" || field == "proxy_id" || field == "timezone")
+                    && (p.proxy_id.clone(), p.proxy.as_ref().map(|x| x.url.clone())) != before
+                {
+                    // Same as the GUI: a changed exit re-aligns the clock and locale
+                    // to what that proxy's check measured.
+                    proxies::align_geo(&root, p);
+                }
+                Ok(())
+            })?;
+            antidetect_core::audit::record(&root, "update", id, "ok", &format!("{field} edited"));
             println!("updated {id}");
         }
         "remove" => {
             let id = args.get(1).ok_or("remove needs an id")?;
             // A running browser (this process or another) still holds the
-            // profile folder; stop and seal it before deleting its data.
+            // profile folder; stop and seal it before deleting its data. The
+            // launching marker catches a browser that has not opened its port
+            // yet, which live_port_of cannot see.
+            sessions::Manager::new(root.clone()).refuse_if_launching(id)?;
             if sessions::live_port_of(&root, id).is_some() {
                 rt.block_on(sessions::stop_any(&root, None, id))?;
             }
             store::remove(&root, id)?;
+            antidetect_core::audit::record(&root, "remove", id, "ok", "");
             println!("removed {id}");
         }
         "logs" => {
@@ -405,7 +422,8 @@ fn run(args: &[String]) -> Result<(), String> {
             let n = match args.iter().position(|a| a == "--tail") {
                 Some(i) => args.get(i + 1).ok_or("--tail needs a number")?.parse::<usize>().map_err(|e| e.to_string())?,
                 None => 40,
-            };
+            }
+            .clamp(1, 500);
             println!("{}", launch::read_launch_log(&root, id, n)?);
         }
         "live" => {
@@ -504,7 +522,10 @@ fn run(args: &[String]) -> Result<(), String> {
             let out = rt.block_on(async move {
                 let mut s = launch::launch(&p, &opts).await?;
                 let v = s.cdp.eval(Some(&s.page_session), &js).await;
-                let _ = s.child.kill();
+                // Kill the whole tree and wait so Drop seals after Chrome is
+                // really gone (same as fingerprint/verify).
+                sessions::kill_tree(s.child.id());
+                let _ = s.child.wait();
                 v
             })?;
             println!("{}", serde_json::to_string_pretty(&out).map_err(|e| e.to_string())?);
@@ -528,10 +549,10 @@ fn run(args: &[String]) -> Result<(), String> {
             // DevToolsActivePort file, which survives across CLI invocations.
             let p = store::load(&root, id)?;
             let port_file = p.user_data_dir(&root).join("DevToolsActivePort");
-            let port: u16 = std::fs::read_to_string(&port_file)
-                .ok()
-                .and_then(|t| t.lines().next().and_then(|l| l.trim().parse().ok()))
-                .ok_or_else(|| format!("{id} is not running (no {})", port_file.display()))?;
+            // live_port_of reads the port file AND remembers the browser's ws
+            // URL in this process; browser_ws alone would not find the map entry.
+            let port = sessions::live_port_of(&root, id)
+                .ok_or_else(|| format!("{id} is not running (no live {})", port_file.display()))?;
             let ws = rt.block_on(antidetect_core::sessions::browser_ws(port))?;
             println!("{ws}");
         }
@@ -577,6 +598,7 @@ fn run(args: &[String]) -> Result<(), String> {
                     let pw = std::env::var(antidetect_core::vault::MASTER_ENV).map_err(|_| {
                         format!("set {} before vault {sub}", antidetect_core::vault::MASTER_ENV)
                     })?;
+                    proxies::refuse_if_live(&root, "changing the master password")?;
                     if sub == "enable" {
                         antidetect_core::vault::master_enable(&root, &pw)?
                     } else {
@@ -712,6 +734,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "restore" => {
             let path = args.get(1).ok_or("restore needs a file path")?;
             let overwrite = args.iter().any(|a| a == "--overwrite");
+            proxies::refuse_if_live(&root, "restoring a backup")?;
             let r = antidetect_core::backup::restore(&root, std::path::Path::new(path), overwrite)?;
             println!("{}", serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?);
         }

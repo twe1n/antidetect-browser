@@ -854,7 +854,7 @@
   <div class="dh">
     <div class="ava" id="d-ava">?</div>
     <div style="flex:1;min-width:0"><h2 id="d-name"></h2><div class="meta" id="d-id"></div></div>
-    <button class="icon" id="d-close" title="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <button class="icon" id="d-close" title="Close" aria-label="Close profile details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
   <div class="db">
     <div class="tabs">
@@ -1107,6 +1107,9 @@ const byId = (id) => S.profiles.find(p => p.id === id);
 const cc = (c) => { const v = String(c || "").trim().toUpperCase(); return /^[A-Z]{2}$/.test(v) ? v.toLowerCase() : ""; };
 const flag = (c, cls) => { const k = cc(c); return k ? `<img class="flag${cls ? " " + cls : ""}" src="flags/${k}.svg" alt="${k.toUpperCase()}" title="${k.toUpperCase()}">` : ""; };
 const proxyUrl = (x) => (x.scheme || "http") + "://" + (x.user ? x.user + ":" + (x.pass || "****") + "@" : "") + x.host + ":" + x.port;
+// Hide everything from the first ':' of the userinfo to the '@': scheme-less
+// `user:pass@host:port` and passwords containing ':' included.
+const maskProxy = (url) => String(url || "").replace(/^([a-z][\w+.-]*:\/\/)?([^@/]*)(@)/i, (m, sch, auth, at) => (sch || "") + auth.replace(/:.*$/, ":****") + at);
 const proxyInfo = (p) => {
   if (p.proxy_id) {
     const x = S.proxies.find(y => y.id === p.proxy_id);
@@ -1117,7 +1120,7 @@ const proxyInfo = (p) => {
   }
   if (p.proxy && p.proxy.url) {
     const m = /^(\w+:\/\/)?(?:([^:@\/]+)(?::[^@\/]*)?@)?([^:@\/]+):(\d+)$/.exec(p.proxy.url);
-    return { url: m ? (m[1] || "http://") + (m[2] ? m[2] + ":****@" : "") + m[4] + ":" + m[5] : p.proxy.url.replace(/:[^:@]+@/, ":***@"), ip: "", country: "", host: m ? m[4] : "", port: m ? m[5] : "", user: m ? (m[2] || "") : "" };
+    return { url: m ? (m[1] || "http://") + (m[2] ? m[2] + ":****@" : "") + m[4] + ":" + m[5] : maskProxy(p.proxy.url), ip: "", country: "", host: m ? m[4] : "", port: m ? m[5] : "", user: m ? (m[2] || "") : "" };
   }
   return { url: "Direct", ip: "", country: "", host: "", port: "", user: "" };
 };
@@ -1159,6 +1162,9 @@ async function load() {
   // The API may have been started at boot: trust the backend over local state.
   if (b.settings && "api_present" in b.settings) S.apiStarted = b.settings.api_present ? b.settings.api_port : false;
   if (S.selected && !byId(S.selected)) S.selected = null;
+  // Profiles removed behind our back (API, CLI, restore) must not linger as
+  // ghost bulk selections that launch/delete asks the backend about.
+  for (const id of [...S.sel]) if (!byId(id)) S.sel.delete(id);
   const locked = !!(S.settings && S.settings.vault_locked);
   const wasLocked = $("vmodal").classList.contains("on");
   $("vmodal").classList.toggle("on", locked); $("vmodal").dataset.locked = locked ? "1" : ""; document.body.classList.toggle("locked", locked);
@@ -1464,7 +1470,10 @@ function sortProfiles(list) {
 function visible() {
   const q = S.q.trim().toLowerCase();
   const match = (p) => { const px = proxyInfo(p); return !q || [p.name, p.id, p.group, (p.tags || []).join(" "), px.url, px.ip, px.country, p.note || ""].join(" ").toLowerCase().includes(q); };
-  if (S.filter === "notes") return S.profiles.filter(p => (p.note || "").trim() && match(p));
+  // A group chip whose last member was renamed/deleted must not keep hiding
+  // every profile behind an invisible filter.
+  if (!["all", "live", "ready", "notes"].includes(S.filter) && !S.profiles.some(p => p.group === S.filter)) S.filter = "all";
+  if (S.filter === "notes") return sortProfiles(S.profiles.filter(p => (p.note || "").trim() && match(p)));
   return sortProfiles(S.profiles.filter(p => {
     if (S.filter === "live" && !isLive(p.id)) return false;
     if (S.filter === "ready" && (isLive(p.id) || isLaunching(p.id))) return false;
@@ -1591,7 +1600,10 @@ function renderProfiles() {
       <div style="font-size:12.5px;margin-top:2px">${S.profiles.length ? "Try another search or filter." : "Create your first isolated browser profile."}</div></div></div>`;
     syncBulk(); return;
   }
-  rows.scrollTop = 0;
+  // Keep the operator's place: poll re-renders on every state change and used
+  // to snap a long list back to row 1. Clamp only if the list shrank.
+  const top = Math.min(rows.scrollTop, Math.max(0, shown.length * ROW_H - rows.clientHeight));
+  rows.scrollTop = top;
   paintWindow(true);
   syncBulk();
 }
@@ -1607,7 +1619,7 @@ function syncBulk() {
 /* ---------------- drawer ---------------- */
 function openDrawer(id) {
   if (!byId(id)) return;
-  S.selected = id; renderProfiles(); renderDrawerHeader();
+  S.selected = id; $("status").innerHTML = ""; renderProfiles(); renderDrawerHeader();
   $("scrim").classList.add("on"); $("drawer").classList.add("on");
   setTab(S.tab);
 }
@@ -1657,7 +1669,7 @@ function renderTab() {
       `<option value="" ${!p.proxy_id && !inline ? "selected" : ""}>Direct connection</option>`,
     ]
       .concat(S.proxies.map(x => `<option value="${esc(x.id)}" ${p.proxy_id === x.id ? "selected" : ""}>${esc(x.label || x.host + ":" + x.port)}</option>`))
-      .concat(inline ? [`<option value="__inline" selected>${esc(inline.replace(/:[^:@]+@/, ":***@"))} (inline)</option>`] : []).join("");
+      .concat(inline ? [`<option value="__inline" selected>${esc(maskProxy(inline))} (inline)</option>`] : []).join("");
     const noise = p.noise || { canvas: true, audio: true, webgl: true, fonts: true };
     $("tab-overview").innerHTML = `
       <div class="cards">
@@ -1771,6 +1783,7 @@ function renderTab() {
     if (totpBtn) totpBtn.onclick = async () => {
       try {
         const r = await invoke("totp_current", { id: p.id });
+        if (S.selected !== p.id) return;
         $("o-totp-code").textContent = r.code;
         $("o-totp-refresh").textContent = `Refresh (${r.seconds_left}s)`;
       } catch (e) { toast(String(e), true); }
@@ -2050,12 +2063,12 @@ function renderProxies() {
       <span><span class="tag ptype">${esc(String(x.scheme || "http").toUpperCase())}</span></span>
       <span class="cell mono">${esc(x.host)}</span>
       <span class="cell mono">${esc(String(x.port))}</span>
-      <span class="cell mono" title="${esc(x.user || "")}">${x.user ? esc(x.user) : "—"}</span>
-      <span class="cell mono">${x.pass ? esc(x.pass) : "—"}</span>
+       <span class="cell mono">${x.user ? esc(x.user) : "—"}</span>
+       <span class="cell mono">${x.pass ? "••••••" : "—"}</span>
       <span class="p-actions">
-        <button class="icon" data-pact="check" title="Check exit IP"><i class="ic ic-check"></i></button>
-        <button class="icon" data-pact="edit" title="Edit"><i class="ic ic-pencil"></i></button>
-        <button class="icon danger" data-pact="del" title="Delete"><i class="ic ic-trash"></i></button>
+         <button class="icon" data-pact="check" title="Check exit IP" aria-label="Check exit IP"><i class="ic ic-check" aria-hidden="true"></i></button>
+         <button class="icon" data-pact="edit" title="Edit" aria-label="Edit proxy"><i class="ic ic-pencil" aria-hidden="true"></i></button>
+         <button class="icon danger" data-pact="del" title="Delete" aria-label="Delete proxy"><i class="ic ic-trash" aria-hidden="true"></i></button>
       </span></div>`;
   }).join("");
   rows.querySelectorAll("[data-pid]").forEach(el => {
@@ -2114,6 +2127,9 @@ function renderActivity() {
   const cur = ksel.value;
   ksel.innerHTML = `<option value="">All kinds</option>` + kinds.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
   ksel.value = kinds.includes(cur) ? cur : "";
+  // The dropdown is rebuilt from the tail; if the chosen kind aged out it now
+  // shows "All kinds", and the filter state must agree or the feed stays empty.
+  S.auditFilter.kind = ksel.value;
   $("acount").textContent = String(evs.length);
   $("feed").innerHTML = evs.length ? evs.map(e => `
     <div class="ev"><span class="t">${esc(when(e.at))}</span><span class="k">${esc(e.kind)}</span>
@@ -2220,7 +2236,7 @@ $("s-vault-toggle").onclick = async () => {
 };
 $("s-save").onclick = async () => {
   try {
-    const s = {
+    const all = {
       headless_default: $("s-headless").checked,
       keep_logs: $("s-logs").checked,
       api_enabled: $("s-api-enabled").checked,
@@ -2230,6 +2246,23 @@ $("s-save").onclick = async () => {
       backup_keep: Math.max(0, Math.min(1000, Number($("s-bkeep").value) || 0)),
       encrypt_profile_data: $("s-encrypt").checked,
     };
+    // Send only the fields the user actually edited: a stale form must not
+    // revert a concurrent change made through the HTTP API.
+    const base = S.settings || {};
+    const cur = {
+      headless_default: !!base.headless_default,
+      keep_logs: base.keep_logs !== false,
+      api_enabled: !!base.api_enabled,
+      api_port: Number(base.api_port) || 3001,
+      api_token: base.api_token || "",
+      max_concurrent: base.max_concurrent ?? 25,
+      backup_keep: base.backup_keep ?? 10,
+      encrypt_profile_data: base.encrypt_profile_data !== false,
+    };
+    const s = {};
+    for (const k of Object.keys(all)) {
+      if (String(all[k]) !== String(cur[k])) s[k] = all[k];
+    }
     const saved = await invoke("save_settings", { s });
     S.settings = saved; S.settingsDirty = false; renderSettings(); toast("Settings saved");
   } catch (e) { toast(String(e), true); }
@@ -2239,7 +2272,12 @@ $("s-copy").onclick = async () => {
   catch { $("s-api-token").select(); toast("Press Ctrl+C to copy"); }
 };
 $("s-rotate").onclick = async () => {
-  try { const t = await invoke("rotate_token"); $("s-api-token").value = t; toast("Token rotated — applies immediately on the running API"); }
+  try {
+    const t = await invoke("rotate_token");
+    $("s-api-token").value = t;
+    S.settings = { ...(S.settings || {}), api_token: t };
+    toast("Token rotated — applies immediately on the running API");
+  }
   catch (e) { toast(String(e), true); }
 };
 $("s-start-api").onclick = async () => {
@@ -2350,17 +2388,19 @@ async function doFingerprint() {
   box("busy", `${spin}Reading fingerprint from a headless session…`);
   try {
     const res = await invoke("fingerprint_profile", { id, headless: true });
+    if (S.selected !== id) return;
     renderReport(res.report);
     box("ok", "Fingerprint read successfully.");
-  } catch (e) { box("err", esc(String(e))); }
+  } catch (e) { if (S.selected === id) box("err", esc(String(e))); }
 }
 async function doVerify() {
   const id = S.selected; if (!id) return;
   box("busy", `${spin}Reloading and comparing…`);
   try {
     const r = await invoke("verify_profile", { id });
+    if (S.selected !== id) return;
     box(r.stable ? "ok" : "err", r.stable ? "Stable across reload." : "Fingerprint changed after reload!");
-  } catch (e) { box("err", esc(String(e))); }
+  } catch (e) { if (S.selected === id) box("err", esc(String(e))); }
 }
 async function doPerf() {
   const id = S.selected; if (!id) return;
@@ -2368,6 +2408,7 @@ async function doPerf() {
   out.innerHTML = `<div class="status-box busy">${spin}Benchmarking cold and warm launch…</div>`;
   try {
     const b = await invoke("perf_check", { id, samples: 10 });
+    if (S.selected !== id) return;
     out.innerHTML = `<div class="cards">
       <div class="metric"><div class="k">Cold start</div><div class="v">${b.cold_ms} ms</div></div>
       <div class="metric"><div class="k">Warm start</div><div class="v">${b.warm_ms} ms</div></div>
@@ -2375,7 +2416,7 @@ async function doPerf() {
       <div class="metric"><div class="k">New tab</div><div class="v">${b.new_tab_ms} ms</div></div>
       <div class="metric wide"><div class="k">Browser memory (tree)</div><div class="v">${Number(b.rss_mb).toFixed(0)} MB</div></div>
     </div>${b.ok ? "" : `<div class="status-box err">${esc(b.note)}</div>`}`;
-  } catch (e) { out.innerHTML = `<div class="status-box err">${esc(String(e))}</div>`; }
+  } catch (e) { if (S.selected === id) out.innerHTML = `<div class="status-box err">${esc(String(e))}</div>`; }
 }
 async function doPrivacy() {
   const id = S.selected; if (!id) return;
@@ -2383,6 +2424,7 @@ async function doPrivacy() {
   rows.innerHTML = `<div class="status-box busy">${spin}Launching an isolated session and probing it…</div>`;
   try {
     const r = await invoke("privacy_check", { id, headless: true });
+    if (S.selected !== id) return;
     $("pv-tally").innerHTML = `
       <div class="metric"><div class="k">Passed</div><div class="v" style="color:#0f9f6e">${r.tally.pass}</div></div>
       <div class="metric"><div class="k">Warnings</div><div class="v" style="color:#b7791f">${r.tally.warn}</div></div>
@@ -2394,7 +2436,7 @@ async function doPrivacy() {
         <span class="tag ${x.status === "pass" ? "g" : x.status === "warn" ? "y" : "r"}">${esc(x.status)}</span></div>`).join("");
     box(r.tally.fail ? "err" : r.tally.warn ? "busy" : "ok",
       r.tally.fail ? `${r.tally.fail} check(s) failed` : r.tally.warn ? `${r.tally.warn} warning(s)` : "All privacy checks passed");
-  } catch (e) { rows.innerHTML = `<div class="status-box err">${esc(String(e))}</div>`; }
+  } catch (e) { if (S.selected === id) rows.innerHTML = `<div class="status-box err">${esc(String(e))}</div>`; }
 }
 
 function renderReport(r) {
@@ -2447,17 +2489,23 @@ function askDelete(ids) {
   $("cmodal").classList.add("on"); $("scrim").classList.add("on");
   focusModal("cmodal", "c-no");
   $("c-yes").onclick = async () => {
+    // A double-click must not fire two remove_profiles for the same ids.
+    if ($("c-yes").disabled) return;
+    $("c-yes").disabled = true;
+    $("cmodal").classList.remove("on"); $("scrim").classList.remove("on");
     try {
       let n;
       if (ids.length > 1) n = await invoke("remove_profiles", { ids });
       else { await invoke("remove_profile", { id: ids[0] }); n = 1; }
-      S.sel.clear();
-      $("cmodal").classList.remove("on"); $("scrim").classList.remove("on");
+      // Drop only what was deleted; other checked profiles stay checked and a
+      // partial bulk failure's survivors are pruned by load().
+      for (const id of ids) S.sel.delete(id);
       restoreFocus();
       if (ids.includes(S.selected)) closeDrawer();
       toast(`${n} profile${n === 1 ? "" : "s"} deleted`);
       await load();
     } catch (e) { toast(String(e), true); }
+    finally { $("c-yes").disabled = false; }
   };
   $("c-no").onclick = () => { $("cmodal").classList.remove("on"); $("scrim").classList.remove("on"); restoreFocus(); };
 }
@@ -2786,7 +2834,7 @@ async function copyProfileJson() {
   // The profile JSON as the UI knows it, with the inline proxy password masked:
   // the clipboard is shared and should not carry a credential. (proxy_id records
   // are not embedded; the TOTP secret never reaches the webview.)
-  const masked = { ...p, proxy: p.proxy && p.proxy.url ? { ...p.proxy, url: p.proxy.url.replace(/^(\w+:\/\/)([^@/]*@)/, "$1***@") } : p.proxy };
+  const masked = { ...p, proxy: p.proxy && p.proxy.url ? { ...p.proxy, url: maskProxy(p.proxy.url) } : p.proxy };
   const text = JSON.stringify(masked, null, 2);
   try { await navigator.clipboard.writeText(text); toast("Profile JSON copied"); }
   catch { toast("Clipboard unavailable", true); }
