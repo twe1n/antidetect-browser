@@ -112,7 +112,7 @@ fn check_header(v: &Value) -> Result<(), String> {
 }
 
 /// Restore a backup file: add every profile/file whose id/name is not already
-/// present. `overwrite` replaces an existing profile JSON and root config files.
+/// present. `overwrite` replaces profile JSON only without browser data, and root config files.
 pub fn restore(root: &Path, path: &Path, overwrite: bool) -> Result<Value, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let v: Value = serde_json::from_str(&text).map_err(|e| format!("not a backup: {e}"))?;
@@ -148,6 +148,12 @@ pub fn restore(root: &Path, path: &Path, overwrite: bool) -> Result<Value, Strin
             // A directory with browser data but no profile.json is an orphan:
             // adopting it would hand old cookies to a new profile.
             if dir.exists() && !file.exists() {
+                skipped += 1;
+                continue;
+            }
+            // Replacing identity settings while keeping Chrome's cookie jar
+            // attaches old account data to a different fingerprint.
+            if overwrite && dir.join("chrome").exists() {
                 skipped += 1;
                 continue;
             }
@@ -313,7 +319,7 @@ mod tests {
         assert_eq!(r["added"], 0);
         assert_eq!(r["skipped"], 1);
 
-        // Overwrite replaces profile JSON.
+        // Overwrite replaces profile JSON only when no browser data exists.
         let mut old = p1.clone();
         old.name = "old".into();
         std::fs::write(dst.join("profiles").join("p1").join("profile.json"), serde_json::to_string(&old).unwrap()).unwrap();
@@ -321,6 +327,20 @@ mod tests {
         assert_eq!(r["replaced"], 1);
         let restored = std::fs::read_to_string(dst.join("profiles").join("p1").join("profile.json")).unwrap();
         assert!(restored.contains("\"name\":\"p1\"") || restored.contains("one"), "{restored}");
+
+        let chrome = dst.join("profiles").join("p1").join("chrome");
+        std::fs::create_dir_all(&chrome).unwrap();
+        std::fs::write(chrome.join("Cookies"), b"synthetic-cookie").unwrap();
+        let mut changed = p1.clone();
+        changed.name = "replacement".into();
+        let backup = json!({"kind":KIND,"version":VERSION,"profiles":[changed],"files":{}});
+        std::fs::write(&file, serde_json::to_vec(&backup).unwrap()).unwrap();
+        let r = restore(&dst, &file, true).unwrap();
+        assert_eq!(r["replaced"], 0);
+        assert_eq!(r["skipped"], 1);
+        let restored = std::fs::read_to_string(dst.join("profiles").join("p1").join("profile.json")).unwrap();
+        assert!(!restored.contains("replacement"));
+        assert_eq!(std::fs::read(chrome.join("Cookies")).unwrap(), b"synthetic-cookie");
 
         let _ = std::fs::remove_dir_all(&src);
         let _ = std::fs::remove_dir_all(&dst);

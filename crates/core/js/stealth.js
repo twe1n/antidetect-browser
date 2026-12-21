@@ -673,7 +673,7 @@
   }
   if (!W.chrome) {
     // Native `chrome` is configurable; a non-configurable stub is itself a tell.
-    Object.defineProperty(window, 'chrome', { value: chromeStub(), writable: false, configurable: true });
+    Object.defineProperty(W, 'chrome', { value: chromeStub(), writable: false, configurable: true });
   } else if (!W.chrome.runtime) {
     // Headless exposes `chrome` with only `csi`/`loadTimes`; a real desktop
     // Chrome always has `runtime`. Fill the gap instead of replacing the object.

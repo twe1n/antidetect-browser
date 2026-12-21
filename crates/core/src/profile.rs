@@ -606,14 +606,15 @@ impl Profile {
     /// Undo every manual device override by re-deriving the hardware surfaces
     /// from the seed. Geo (timezone/locale) is left alone: it belongs to the
     /// proxy, not the seed.
-    /// JSON safe to hand to a UI, API client or log: the TOTP seed and inline
-    /// proxy credentials are replaced the same way the GUI bootstrap does it.
+    /// JSON safe to hand to a UI, API client or log: the fingerprint seed,
+    /// TOTP seed and inline proxy credentials are omitted or replaced.
     /// `serde_json::Value` rather than a second struct so a new field can never
     /// be silently dropped from exports.
     pub fn redacted_json(&self) -> serde_json::Value {
         let mut v = serde_json::to_value(self).unwrap_or_default();
         if let Some(obj) = v.as_object_mut() {
             let has_totp = !self.totp_secret.is_empty();
+            obj.remove("seed");
             obj.insert("totp_secret".into(), serde_json::Value::String(String::new()));
             obj.insert("totp".into(), serde_json::Value::Bool(has_totp));
             if let Some(proxy) = self.proxy.as_ref() {
@@ -1115,20 +1116,23 @@ mod tests {
         }
     }
 
-    /// Values that come back from the GUI and the HTTP API never carry the TOTP
-    /// seed or the inline proxy password; the presence flag survives so the UI
-    /// can still show "TOTP on".
+    /// Values returned to the GUI and HTTP API never carry identity seeds or
+    /// inline proxy passwords; the TOTP presence flag remains for the UI.
     #[test]
     fn redacted_json_hides_secrets_but_keeps_flags() {
         let mut p = Profile::generate("alpha", "159.0.0.0");
         p.apply_field("totp", "JBSWY3DPEHPK3PXP").unwrap();
         p.apply_field("proxy", "http://alice:hunter2@198.51.100.9:8080").unwrap();
         let v = p.redacted_json();
+        assert!(v.get("seed").is_none());
         assert_eq!(v["totp_secret"], "");
         assert_eq!(v["totp"], true);
         assert_eq!(v["proxy"]["url"], "http://***@198.51.100.9:8080");
         let raw = serde_json::to_string(&v).unwrap();
-        assert!(!raw.contains("JBSWY3DPEHPK3PXP") && !raw.contains("hunter2"), "{raw}");
+        assert!(
+            !raw.contains("JBSWY3DPEHPK3PXP") && !raw.contains("hunter2") && !raw.contains(&p.seed.to_string()),
+            "{raw}"
+        );
         // The in-memory profile keeps the real values.
         assert_eq!(p.totp_secret, "JBSWY3DPEHPK3PXP");
     }

@@ -208,6 +208,11 @@ pub fn geo_point(root: &std::path::Path, p: &Profile) -> Option<(f64, f64)> {
 /// `geo` is the measured proxy exit (lat, lon); `None` leaves geolocation native.
 pub fn cdp_overrides(p: &Profile, geo: Option<(f64, f64)>) -> Vec<(&'static str, Value)> {
     // addScript is first so it runs before page scripts of the target doc.
+    let orientation = if p.screen.height > p.screen.width {
+        "portraitPrimary"
+    } else {
+        "landscapePrimary"
+    };
     let mut out = vec![
         (
             "Page.addScriptToEvaluateOnNewDocument",
@@ -245,7 +250,7 @@ pub fn cdp_overrides(p: &Profile, geo: Option<(f64, f64)>) -> Vec<(&'static str,
                 "mobile": false,
                 "screenWidth": p.screen.width,
                 "screenHeight": p.screen.height,
-                "screenOrientation": { "type": "landscapePrimary", "angle": 0 },
+                "screenOrientation": { "type": orientation, "angle": 0 },
             }),
         ),
     ];
@@ -337,6 +342,19 @@ mod tests {
         let vh = viewport_height(&p);
         assert!(vh < p.screen.avail_height, "{vh} vs {}", p.screen.avail_height);
         assert!(vh >= 400);
+    }
+
+    #[test]
+    fn manual_portrait_screen_sets_portrait_orientation() {
+        let mut p = Profile::generate("portrait", "159.0.0.0");
+        p.apply_field("screen", "1080x1920@1").unwrap();
+        let metrics = cdp_overrides(&p, None)
+            .into_iter()
+            .find(|(method, _)| *method == "Emulation.setDeviceMetricsOverride")
+            .unwrap()
+            .1;
+        assert_eq!(metrics["screenOrientation"]["type"], "portraitPrimary");
+        assert_eq!(metrics["screenOrientation"]["angle"], 0);
     }
 
     /// The payload must not leave the seed readable by page scripts.

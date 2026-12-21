@@ -41,6 +41,9 @@ pub fn start(upstream_url: &str) -> Result<Relay, String> {
         return Ok(Relay { port, scheme: "http".into() });
     }
     let parsed = crate::proxies::ProxySpec::parse(upstream_url, "relay")?;
+    if parsed.scheme == crate::proxies::Scheme::Https {
+        return Err("authenticated HTTPS proxies are unsupported by the local relay; credentials would be sent without TLS".into());
+    }
     let token = match (parsed.user.as_str(), parsed.pass.as_str()) {
         ("", _) => None,
         (u, p) => Some(crate::secret::b64_encode(format!("{u}:{p}").as_bytes())),
@@ -454,6 +457,14 @@ fn socks4_connect(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn authenticated_https_proxy_is_rejected_before_connecting() {
+        let err = start("https://synthetic-user:synthetic-pass@example.invalid:8443")
+            .err()
+            .unwrap();
+        assert!(err.contains("without TLS"), "{err}");
+    }
 
     #[test]
     fn bracketed_ipv6_authority_is_unwrapped() {

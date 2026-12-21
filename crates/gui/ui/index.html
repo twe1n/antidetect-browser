@@ -151,7 +151,7 @@
   body.side-collapsed .nav .n{display:none}
   body.side-collapsed .nav-label{display:none}
   body.side-collapsed .side-field{padding:0 0 10px;justify-items:center}
-  body.side-collapsed .side-field label{display:none}
+  body.side-collapsed .side-field label,body.side-collapsed .side-field .theme-label{display:none}
   body.side-collapsed .side-field .dd{width:100%}
   body.side-collapsed .dd-btn{justify-content:center;padding:0;gap:0}
   body.side-collapsed .dd-btn span,body.side-collapsed .dd-btn .dd-arrow{display:none}
@@ -166,7 +166,8 @@
   body.side-collapsed .engine .btn .lbl{display:none}
   body.side-collapsed .engine .btn .ic{display:block;width:13px;height:13px}
   .side-field{display:grid;gap:5px;padding:0 2px 10px}
-  .side-field label{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:700;padding:0 2px}
+  .side-field label,.side-field .theme-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);font-weight:700;padding:0 2px}
+  .side-field .theme-label{justify-self:start;background:none;border:0;cursor:pointer;font-family:inherit}
 
   /* ---------- theme dropdown (app-styled, replaces native select) ---------- */
   .dd{position:relative}
@@ -187,6 +188,8 @@
   .dd.dd-inline .dd-btn .ic-globe{width:15px;height:15px;color:var(--accent)}
   .dd.dd-inline .dd-menu{top:calc(100% + 6px);bottom:auto}
   .engine{display:flex;align-items:center;gap:8px;border:1px solid var(--glass-border);border-radius:12px;padding:9px 10px 9px 12px;font-size:12px;color:var(--muted);background:var(--glass-soft);box-shadow:inset 0 1px 0 var(--glass-edge)}
+  .engine-info{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:0;background:none;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+  .engine-info:hover #engine,.engine-info:focus-visible #engine{color:var(--accent)}
   .engine #engine{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:580;color:var(--ink)}
   .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--green-soft);flex:none}
   .dot.off{background:var(--faint);box-shadow:0 0 0 3px var(--line)}
@@ -220,13 +223,14 @@
 
   /* ---------- stat cards ---------- */
   .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:16px 14px 0;flex:none}
-  .stat{position:relative;border-radius:var(--r-lg);padding:15px 16px 14px;background:var(--glass);border:1px solid var(--glass-border);box-shadow:var(--shadow-sm),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);overflow:hidden;min-width:0}
+  .stat{position:relative;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;border-radius:var(--r-lg);padding:15px 16px 14px;background:var(--glass);border:1px solid var(--glass-border);box-shadow:var(--shadow-sm),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);overflow:hidden;min-width:0;transition:border-color .14s,transform .14s}
+  .stat:hover,.stat.on{border-color:var(--accent-line)}.stat:hover{transform:translateY(-1px)}.stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .stat::after{content:"";position:absolute;right:-40px;top:-50px;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,var(--tint,rgba(255,140,60,.28)),transparent 70%);pointer-events:none}
   .stat .k{display:flex;align-items:center;gap:7px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
   .stat .k .ic{width:14px;height:14px;color:var(--accent)}
-  .stat .v{font-size:25px;font-weight:680;letter-spacing:-.03em;margin-top:7px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat .v{display:block;font-size:25px;font-weight:680;letter-spacing:-.03em;margin-top:7px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .stat .v small{font-size:12px;font-weight:550;color:var(--muted);letter-spacing:0;margin-left:4px}
-  .stat .bar{height:5px;border-radius:99px;background:var(--line);margin-top:11px;overflow:hidden}
+  .stat .bar{display:block;height:5px;border-radius:99px;background:var(--line);margin-top:11px;overflow:hidden}
   .stat .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),#ffc46b);transition:width .4s var(--ease)}
   .stat.ok .bar i{background:linear-gradient(90deg,#12b58a,#4fe0b0)}
   .stat.warn .bar i{background:linear-gradient(90deg,#e0a43c,#f7cd74)}
@@ -263,6 +267,7 @@
   .icon.danger:hover{background:var(--red-soft);color:var(--red)}
   .linkbtn{font-size:12px;color:var(--muted);text-decoration:none;padding:2px 0;font-weight:550}
   .linkbtn:hover{color:var(--accent)}
+  button.linkbtn{background:none;border:0;cursor:pointer;font:inherit;color:var(--accent);text-decoration:underline dotted}
 
   /* ---------- chips / filters ---------- */
   .chips{display:flex;gap:7px;padding:12px 14px 0;flex-wrap:wrap;flex:none;align-items:center}
@@ -384,6 +389,8 @@
   /* ---------- event feed ---------- */
   .feed{margin:12px 14px 0;background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm),inset 0 1px 0 var(--glass-edge);backdrop-filter:blur(24px) saturate(160%)}
   .ev{display:grid;grid-template-columns:150px 120px 1fr 160px;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);font-size:12.5px;align-items:center}
+  button.ev{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:none;border:0;border-bottom:1px solid var(--line)}
+  button.ev:hover,button.ev:focus-visible{background:var(--glass-strong)}
   .ev:last-child{border-bottom:0}
   .ev .k{font-weight:620}
   .ev .t{color:var(--faint);font-family:var(--mono);font-size:11.5px}
@@ -440,7 +447,7 @@
   /* ---------- forms ---------- */
   .field{display:grid;gap:6px;min-width:0}
   .field.row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);display:grid;gap:12px;align-items:start}
-  .field label{font-size:12px;font-weight:600;color:var(--muted);line-height:1.5}
+  .field label,.field-label{font-size:12px;font-weight:600;color:var(--muted);line-height:1.5}
   .field>.inp,.field>.inline{min-width:0}
   .ov-field{display:grid;gap:6px;min-width:0}
   .ov-field .pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
@@ -456,6 +463,7 @@
   .field input:focus,.field textarea:focus,.field select:focus,.inp:focus{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft)}
   select.inp,.field select{appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;cursor:pointer}
   .rowline{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:7px 0}
+  .rowline>label[for],.rowline [data-row-action]{cursor:pointer}
   .rowline span{font-size:12.5px}
   .rowline b{font-weight:620}
   .rowline small{font-size:11.5px;line-height:1.45}
@@ -574,7 +582,8 @@
   .chk.pass .ico{background:var(--green)}.chk.warn .ico{background:var(--amber)}.chk.fail .ico{background:var(--red)}.chk.info .ico{background:var(--faint)}
   .chk b{font-size:12.5px;display:block}
   .chk span{font-size:11.5px;color:var(--muted);word-break:break-word;font-family:var(--mono)}
-  .sh{cursor:pointer;user-select:none;white-space:nowrap;transition:color .12s}
+  .sh{cursor:pointer;user-select:none;white-space:nowrap;transition:color .12s;text-align:left;padding:0;color:inherit;font:inherit;background:none;border:0}
+  .row[data-id],.row[data-pid]{cursor:pointer}
   .sh:hover{color:var(--ink)}
 
   /* ---------- misc ---------- */
@@ -649,7 +658,7 @@
     </button>
     <div class="spacer"></div>
     <div class="side-field">
-      <label id="theme-lab">Theme</label>
+      <button type="button" class="theme-label" id="theme-lab" aria-controls="theme-menu" aria-expanded="false">Theme</button>
       <div class="dd" id="theme-dd">
         <button type="button" class="dd-btn" id="theme-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="theme-lab theme-label">
           <i class="ic ic-sunmoon"></i><span id="theme-label">Auto (system)</span><i class="ic ic-chevron dd-arrow"></i>
@@ -661,7 +670,7 @@
         </div>
       </div>
     </div>
-    <div class="engine" id="engine-box"><span class="dot off"></span><span id="engine">Engine…</span>
+    <div class="engine" id="engine-box"><button type="button" class="engine-info" id="engine-info" aria-label="Open engine settings"><span class="dot off"></span><span id="engine">Engine…</span></button>
       <button class="btn ghost sm" id="engine-update" title="Check for a newer Chrome for Testing build"><i class="ic ic-refresh"></i><span class="lbl">Update</span></button>
     </div>
   </aside>
@@ -682,7 +691,7 @@
         <label class="search"><i class="ic ic-search"></i>
           <input id="q" placeholder="Search name, tag, group, proxy…" aria-label="Search profiles">
         </label>
-        <button class="btn ghost" id="more" title="More actions" aria-label="More actions"><i class="ic ic-dots"></i></button>
+        <button class="btn ghost" id="more" title="More actions" aria-label="More actions" aria-controls="more-bar" aria-expanded="false"><i class="ic ic-dots" aria-hidden="true"></i></button>
         <button class="btn primary lg" id="new">
           <i class="ic ic-plus"></i>New profile
         </button>
@@ -706,7 +715,7 @@
       </div>
       <div class="table-wrap">
         <div class="tr thead">
-          <span><input type="checkbox" id="sel-all" aria-label="Select all visible profiles"></span><span class="sh" data-sort="name">Name</span><span class="sh" data-sort="status">Status</span><span>Notes</span><span>Tags</span><span class="sh" data-sort="proxy">Proxy</span><span>Access</span><button class="icon quiet pgear" id="prof-gear" title="Settings" aria-label="Settings"><i class="ic ic-sliders"></i></button>
+          <span><input type="checkbox" id="sel-all" aria-label="Select all visible profiles"></span><button type="button" class="sh" data-sort="name">Name</button><button type="button" class="sh" data-sort="status">Status</button><span>Notes</span><span>Tags</span><button type="button" class="sh" data-sort="proxy">Proxy</button><span>Details</span><button class="icon quiet pgear" id="prof-gear" title="Settings" aria-label="Settings"><i class="ic ic-sliders" aria-hidden="true"></i></button>
         </div>
         <div class="tbody" id="rows"></div>
       </div>
@@ -751,7 +760,7 @@
       <div class="scroll">
         <div class="settings-wrap">
         <details class="sec" open><summary>Interface <span class="badge tag">app-wide</span></summary><div class="body">
-          <div class="rowline"><span><b>Language</b><br><small style="color:var(--muted)">Interface language for the whole app. Applies immediately.</small></span>
+          <div class="rowline"><span data-row-action><b>Language</b><br><small style="color:var(--muted)">Interface language for the whole app. Applies immediately.</small></span>
             <div class="dd dd-inline" id="lang-dd">
               <button type="button" class="dd-btn" id="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
                 <i class="ic ic-globe"></i><span id="lang-label">English</span><i class="ic ic-chevron dd-arrow"></i>
@@ -764,20 +773,20 @@
         </div></details>
         <details class="sec"><summary>Launch <span class="badge tag">defaults</span></summary><div class="body">
           <p class="hint" style="margin:0">Headless is faster but detectable. Prefer headed launches for real accounts.</p>
-          <div class="rowline"><span><b>Launch headless by default</b><br><small style="color:var(--muted)">New launches start without a window unless turned off here.</small></span>
+          <div class="rowline"><label for="s-headless"><b>Launch headless by default</b><br><small style="color:var(--muted)">New launches start without a window unless turned off here.</small></label>
             <label class="sw"><input type="checkbox" id="s-headless"><i></i></label></div>
-          <div class="rowline"><span><b>Keep browser logs</b><br><small style="color:var(--muted)">Writes profiles/&lt;id&gt;/chrome.log for diagnosing crashes.</small></span>
+          <div class="rowline"><label for="s-logs"><b>Keep browser logs</b><br><small style="color:var(--muted)">Writes profiles/&lt;id&gt;/chrome.log for diagnosing crashes.</small></label>
             <label class="sw"><input type="checkbox" id="s-logs"><i></i></label></div>
-          <div class="rowline"><span><b>Max profiles running at once</b><br><small style="color:var(--muted)">A launch past this limit is refused. 0 means no limit; each live profile costs ~300-600&nbsp;MB RAM.</small></span>
+          <div class="rowline"><label for="s-max"><b>Max profiles running at once</b><br><small style="color:var(--muted)">A launch past this limit is refused. 0 means no limit; each live profile costs ~300-600&nbsp;MB RAM.</small></label>
             <select class="inp" id="s-max" style="width:150px" aria-label="Max profiles running at once">
               <option value="5">5</option><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="0">Unlimited (0)</option>
             </select></div>
-          <div class="rowline"><span><b>Encrypt profile data at rest</b><br><small style="color:var(--muted)">Seals cookies, logins and storage with Windows DPAPI whenever a browser closes; unlocked on launch. Same account only.</small></span>
+          <div class="rowline"><label for="s-encrypt"><b>Encrypt profile data at rest</b><br><small style="color:var(--muted)">Seals cookies, logins and storage with Windows DPAPI whenever a browser closes; unlocked on launch. Same account only.</small></label>
             <label class="sw"><input type="checkbox" id="s-encrypt"><i></i></label></div>
         </div></details>
         <details class="sec"><summary>Security <span class="badge tag" id="s-vault-state">DPAPI</span></summary><div class="body">
           <p class="hint" style="margin:0" id="s-vault-note">Off — DPAPI only.</p>
-          <div class="rowline"><span><b>Master password</b></span>
+          <div class="rowline"><span data-row-action><b>Master password</b></span>
             <div style="display:flex;gap:8px;align-items:center">
               <input class="inp" type="password" id="s-vault-pw" placeholder="password" autocomplete="new-password" style="width:150px" hidden>
               <button class="btn" id="s-vault-toggle">Enable…</button>
@@ -785,14 +794,14 @@
         </div></details>
         <details class="sec"><summary>Automation API <span class="badge tag" id="s-api-state">off</span></summary><div class="body">
           <p class="hint" style="margin:0">A localhost HTTP API for scripts. It is off until you start it; the token below authorises every request.</p>
-          <div class="rowline"><span><b>Enable on boot</b></span>
+          <div class="rowline"><label for="s-api-enabled"><b>Enable on boot</b></label>
             <label class="sw"><input type="checkbox" id="s-api-enabled"><i></i></label></div>
-          <div class="field"><label>Port</label><input id="s-api-port" class="inp" type="number" min="1024" max="65535"></div>
-          <div class="field"><label>Token</label>
+          <div class="field"><label for="s-api-port">Port</label><input id="s-api-port" class="inp" type="number" min="1024" max="65535"></div>
+          <div class="field"><label for="s-api-token">Token</label>
             <div class="inline"><input id="s-api-token" class="mono inp" readonly>
               <button class="btn sm" id="s-copy">Copy</button>
               <button class="btn sm" id="s-rotate">Rotate</button></div></div>
-          <div class="rowline"><span><b>Server</b> <span id="s-api-status" style="color:var(--muted)">not started</span></span>
+          <div class="rowline"><span data-row-action><b>Server</b> <span id="s-api-status" style="color:var(--muted)">not started</span></span>
             <button class="btn sm" id="s-start-api">Start API</button></div>
           <pre class="mono" style="background:var(--glass-soft);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:11.5px;overflow:auto;margin:0">curl -H "X-API-Key: &lt;token&gt;" http://127.0.0.1:&lt;port&gt;/api/v1/profiles</pre>
         </div></details>
@@ -800,9 +809,9 @@
           <p class="hint" style="margin:0">Launch or stop profiles at a set time. Repeats shorter than 60&nbsp;s are clamped; missed slots after downtime are skipped, not burst.</p>
           <div id="sch-list"></div>
           <div class="inline" style="gap:8px;flex-wrap:wrap">
-            <select id="sch-action" class="inp" style="width:140px"><option value="launch">Launch</option><option value="stop">Stop</option></select>
-            <select id="sch-profile" class="inp" multiple size="3" style="min-width:180px" title="Ctrl/Shift-click to pick several"></select>
-            <input id="sch-at" class="inp" type="datetime-local">
+            <select id="sch-action" class="inp" aria-label="Scheduled action" style="width:140px"><option value="launch">Launch</option><option value="stop">Stop</option></select>
+            <select id="sch-profile" class="inp" aria-label="Profiles for scheduled action" multiple size="3" style="min-width:180px" title="Ctrl/Shift-click to pick several"></select>
+            <input id="sch-at" class="inp" type="datetime-local" aria-label="Scheduled date and time">
             <select id="sch-repeat" class="inp" style="width:160px" aria-label="Repeat">
               <option value="0">Once</option><option value="300">Every 5 min</option><option value="900">Every 15 min</option><option value="1800">Every 30 min</option><option value="3600">Every hour</option><option value="21600">Every 6 hours</option><option value="86400">Every day</option>
             </select>
@@ -810,7 +819,7 @@
             <button class="btn sm" id="sch-run">Run due</button>
           </div>
         </div></details>
-        <details class="sec"><summary>Engine</summary><div class="body">
+        <details class="sec" id="engine-sec"><summary>Engine</summary><div class="body">
           <p class="hint" style="margin:0">The browser binary every profile is launched from.</p>
           <dl class="kv" style="margin:0"><dt>Path</dt><dd id="s-engine-path">—</dd><dt>Data root</dt><dd id="s-root">—</dd></dl>
         </div></details>
@@ -836,7 +845,7 @@
             <button class="btn" id="s-backup">Backup all data…</button>
             <button class="btn" id="s-restore">Restore backup…</button>
           </div>
-          <div class="rowline"><span><b>Automatic backups to keep</b><br><small style="color:var(--muted)">How many backup-*.json files stay in exports/. 0 = keep all.</small></span>
+          <div class="rowline"><label for="s-bkeep"><b>Automatic backups to keep</b><br><small style="color:var(--muted)">How many backup-*.json files stay in exports/. 0 = keep all.</small></label>
             <select class="inp" id="s-bkeep" style="width:150px" aria-label="Automatic backups to keep">
               <option value="5">5</option><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="0">Keep all (0)</option>
             </select></div>
@@ -883,20 +892,20 @@
     <p class="form-note">More than one makes “Name 1…N” in a batch; the proxy list rotates round-robin.</p>
     <div class="field row2">
       <div class="field"><label for="f-proxy">Proxy</label><select id="f-proxy" class="inp"><option value="">Direct connection</option></select></div>
-      <div class="field"><label>Template</label>
+      <div class="field"><label for="f-tpl">Template</label>
         <div class="inline"><select id="f-tpl" class="inp" style="flex:1"><option value="">No template</option></select>
           <button class="btn ghost sm" id="f-tpl-del" title="Delete selected template" hidden>Delete</button></div></div>
     </div>
     <p class="form-note">Direct means the platform sees your real IP. A template prefills the fields below; explicit values here win.</p>
     <div class="field row2">
-      <div class="field"><label>Start URL</label><input id="f-url" class="inp" placeholder="https://... (optional)"></div>
-      <div class="field"><label>Extra tabs (one per line)</label><textarea id="f-extra" class="inp" rows="1" placeholder="https://site-a.com"></textarea></div>
+      <div class="field"><label for="f-url">Start URL</label><input id="f-url" class="inp" placeholder="https://... (optional)"></div>
+      <div class="field"><label for="f-extra">Extra tabs (one per line)</label><textarea id="f-extra" class="inp" rows="1" placeholder="https://site-a.com"></textarea></div>
     </div>
     <div class="field row2">
-      <div class="field"><label>Group</label><input id="f-group" class="inp" placeholder="Marketing"></div>
-      <div class="field"><label>Tags</label><input id="f-tags" class="inp" placeholder="facebook, cold"></div>
+      <div class="field"><label for="f-group">Group</label><input id="f-group" class="inp" placeholder="Marketing"></div>
+      <div class="field"><label for="f-tags">Tags</label><input id="f-tags" class="inp" placeholder="facebook, cold"></div>
     </div>
-    <div class="field"><label>Note</label><textarea id="f-note" class="inp" rows="2" placeholder="login, 2FA backup codes…"></textarea></div>
+    <div class="field"><label for="f-note">Note</label><textarea id="f-note" class="inp" rows="2" placeholder="login, 2FA backup codes…"></textarea></div>
     <details class="sec" open id="f-fp-sec"><summary>Fingerprint overrides <span class="badge tag">optional · empty = auto from name</span></summary><div class="body">
       <div class="field">
         <div class="sec-head" style="margin-bottom:0"><label for="f-device-preset">Device preset</label>
@@ -922,7 +931,7 @@
       <div class="field"><label for="f-webgl-preset">WebGL</label>
         <select id="f-webgl-preset" class="inp" aria-label="WebGL preset"></select>
         <input id="f-webgl" class="inp" placeholder="e.g. Google Inc. (Intel)|ANGLE (Intel, ...)" aria-label="WebGL override" hidden></div>
-      <div class="field"><label>Fingerprint noise</label>
+      <div class="field"><span class="field-label">Fingerprint noise</span>
         <div class="noise-row" id="f-noise">
           <label><span class="sw"><input type="checkbox" data-n="canvas" checked><i></i></span>Canvas</label>
           <label><span class="sw"><input type="checkbox" data-n="audio" checked><i></i></span>Audio</label>
@@ -931,7 +940,7 @@
         </div></div>
     </div></details>
     <details class="sec"><summary>2FA authenticator (TOTP) <span class="badge tag">optional</span></summary><div class="body">
-      <div class="field"><label>Secret or otpauth:// URI</label><input id="f-totp" class="inp" placeholder="leave empty for none"></div>
+      <div class="field"><label for="f-totp">Secret or otpauth:// URI</label><input id="f-totp" class="inp" placeholder="leave empty for none"></div>
     </div></details>
   </div>
   <div class="mf"><button class="btn ghost" id="m-cancel">Cancel</button><button class="btn primary" id="m-create">Create profile</button></div>
@@ -942,7 +951,7 @@
 <div class="modal" id="vmodal" role="dialog" aria-modal="true" aria-labelledby="v-title" style="width:400px">
   <div class="mh"><div><h3 id="v-title">Vault locked</h3><p>This catalog is encrypted with a master password. Enter it to unlock profiles for this run.</p></div></div>
   <div class="mb">
-    <div class="field"><label>Master password</label><input type="password" id="v-pw" autocomplete="current-password" autofocus></div>
+    <div class="field"><label for="v-pw">Master password</label><input type="password" id="v-pw" autocomplete="current-password" autofocus></div>
     <p class="hint" id="v-note" style="margin-top:8px"></p>
   </div>
   <div class="mf"><button class="btn primary" id="v-unlock">Unlock</button></div>
@@ -952,11 +961,11 @@
   <div class="mh"><div><h3 id="p-title">Proxy</h3><p>One per line: <span class="mono">host:port:user:pass</span> or a full URL.</p></div>
     <button class="icon" id="p-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
   <div class="mb">
-    <div class="field"><label>Type</label><select id="p-scheme" class="inp"><option value="">Auto (from address)</option><option value="http">HTTP</option><option value="socks5">SOCKS5</option><option value="socks5h">SOCKS5 (remote DNS)</option></select></div>
-    <div class="field"><label>Address(es)</label><textarea id="p-input" rows="4" class="mono inp" placeholder="198.51.100.7:63488:user:pass"></textarea></div>
+    <div class="field"><label for="p-scheme">Type</label><select id="p-scheme" class="inp"><option value="">Auto (from address)</option><option value="http">HTTP</option><option value="socks5">SOCKS5</option><option value="socks5h">SOCKS5 (remote DNS)</option></select></div>
+    <div class="field"><label for="p-input">Address(es)</label><textarea id="p-input" rows="4" class="mono inp" placeholder="198.51.100.7:63488:user:pass"></textarea></div>
     <details class="sec"><summary>Label &amp; group <span class="badge tag">optional</span></summary><div class="body">
-      <div class="field row2"><div class="field"><label>Label</label><input id="p-label" class="inp" placeholder="auto from host:port"></div>
-        <div class="field"><label>Group</label><input id="p-group" class="inp" placeholder="US residential"></div></div>
+      <div class="field row2"><div class="field"><label for="p-label">Label</label><input id="p-label" class="inp" placeholder="auto from host:port"></div>
+        <div class="field"><label for="p-group">Group</label><input id="p-group" class="inp" placeholder="US residential"></div></div>
     </div></details>
   </div>
   <div class="mf"><button class="btn ghost" id="p-cancel">Cancel</button><button class="btn primary" id="p-add">Add &amp; check</button></div>
@@ -1217,19 +1226,23 @@ themeBtn.onclick = (e) => {
   const open = themeMenu.hidden;
   themeMenu.hidden = !open;
   themeBtn.setAttribute("aria-expanded", String(open));
+  $("theme-lab").setAttribute("aria-expanded", String(open));
 };
+$("theme-lab").onclick = () => themeBtn.click();
 themeMenu.onclick = (e) => {
   const b = e.target.closest("[data-theme]");
   if (!b) return;
   applyTheme(b.dataset.theme);
   themeMenu.hidden = true;
   themeBtn.setAttribute("aria-expanded", "false");
+  $("theme-lab").setAttribute("aria-expanded", "false");
   themeBtn.focus();
 };
 document.addEventListener("mousedown", (e) => {
   if (themeMenu.hidden || e.target.closest("#theme-dd")) return;
   themeMenu.hidden = true;
   themeBtn.setAttribute("aria-expanded", "false");
+  $("theme-lab").setAttribute("aria-expanded", "false");
 });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   if ((localStorage.getItem("ad_theme") || "auto") === "auto") applyTheme("auto");
@@ -1361,8 +1374,8 @@ async function installAppUpdate() {
   }
 }
 
-function statCard(k, icon, v, unit, pct, cls) {
-  return `<div class="stat ${cls || ""}"><div class="k">${icon}${esc(k)}</div><div class="v">${v}${unit ? `<small>${unit}</small>` : ""}</div><div class="bar"><i style="width:${Math.max(0, Math.min(100, pct || 0))}%"></i></div></div>`;
+function statCard(k, icon, v, unit, pct, cls, filter, active) {
+  return `<button type="button" class="stat ${cls || ""}${active ? " on" : ""}" data-stat="${filter}" aria-pressed="${!!active}" aria-label="Show ${esc(k.toLowerCase())}"><span class="k">${icon}${esc(k)}</span><span class="v">${v}${unit ? `<small>${unit}</small>` : ""}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, pct || 0))}%"></i></span></button>`;
 }
 const IC = {
   grid: '<i class="ic ic-cards"></i>',
@@ -1383,10 +1396,11 @@ function renderStats() {
     const groups = new Set(S.profiles.map(p => p.group).filter(Boolean)).size;
     const withProxy = S.profiles.filter(p => p.proxy_id || p.proxy).length;
     box.innerHTML =
-      statCard("Profiles", IC.grid, total, "", 100, "") +
-      statCard("Running now", IC.play, live, "", total ? live / total * 100 : 0, "ok") +
-      statCard("Groups", IC.tag, groups, "", total ? groups / Math.max(1, total) * 100 : 0, "") +
-      statCard("Proxied", IC.globe, withProxy, `<small>/ ${total}</small>`, total ? withProxy / total * 100 : 0, withProxy ? "warn" : "");
+      statCard("Profiles", IC.grid, total, "", 100, "", "all", S.filter === "all") +
+      statCard("Running now", IC.play, live, "", total ? live / total * 100 : 0, "ok", "live", S.filter === "live") +
+      statCard("Groups", IC.tag, groups, "", total ? groups / Math.max(1, total) * 100 : 0, "", "grouped", S.filter === "grouped") +
+      statCard("Proxied", IC.globe, withProxy, `/ ${total}`, total ? withProxy / total * 100 : 0, withProxy ? "warn" : "", "proxied", S.filter === "proxied");
+    box.onclick = (e) => { const b = e.target.closest("[data-stat]"); if (b) { S.filter = b.dataset.stat; renderProfiles(); renderStats(); } };
   }
   const pbox = $("px-stats");
   if (pbox) {
@@ -1395,10 +1409,11 @@ function renderStats() {
     const fail = S.proxies.filter(x => { const st = (x.check || {}).status; return st && st !== "ok" && st !== "unknown"; }).length;
     const unchecked = all - ok - fail;
     pbox.innerHTML =
-      statCard("Total proxies", IC.globe, all, "", 100, "") +
-      statCard("Healthy", IC.shield, ok, "", all ? ok / all * 100 : 0, "ok") +
-      statCard("Failing", IC.pulse, fail, "", all ? fail / all * 100 : 0, fail ? "warn" : "") +
-      statCard("Unchecked", IC.search, unchecked, "", all ? unchecked / all * 100 : 0, "");
+      statCard("Total proxies", IC.globe, all, "", 100, "", "all", (S.proxyFilter || "all") === "all") +
+      statCard("Healthy", IC.shield, ok, "", all ? ok / all * 100 : 0, "ok", "ok", S.proxyFilter === "ok") +
+      statCard("Failing", IC.pulse, fail, "", all ? fail / all * 100 : 0, fail ? "warn" : "", "fail", S.proxyFilter === "fail") +
+      statCard("Unchecked", IC.search, unchecked, "", all ? unchecked / all * 100 : 0, "", "unchecked", S.proxyFilter === "unchecked");
+    pbox.onclick = (e) => { const b = e.target.closest("[data-stat]"); if (b) { S.proxyFilter = b.dataset.stat; renderStats(); renderProxies(); } };
   }
 }
 function renderSidebar() {
@@ -1420,6 +1435,7 @@ function renderSidebar() {
   $("engine-box").title = ok ? `${S.engine.name || "Chrome"} ${S.engine.version}\n${S.engine.path}` : "Install Chrome/Edge or set ANTIDETECT_CHROME";
   renderEngineBtn();
 }
+$("engine-info").onclick = () => { go("settings"); $("engine-sec").open = true; $("engine-sec").scrollIntoView({ block: "center", behavior: "smooth" }); };
 
 // The button reflects reality: a current engine says so (also after a restart),
 // only a known-available update offers Update. Downloading shows the spinner.
@@ -1444,7 +1460,7 @@ function renderEngineBtn() {
 
 function chips() {
   const groups = [...new Set(S.profiles.map(p => p.group).filter(Boolean))];
-  const items = [["all", "All"], ["live", "Live"], ["ready", "Ready"], ["notes", "Notes"], ...groups.map(g => [g, g])];
+  const items = [["all", "All"], ["live", "Live"], ["ready", "Ready"], ["notes", "Notes"], ["grouped", "Grouped"], ["proxied", "Proxied"], ...groups.map(g => [g, g])];
   return items.map(([k, label]) => `<button class="chip${S.filter === k ? " on" : ""}" data-f="${esc(k)}">${esc(label)}</button>`).join("");
 }
 
@@ -1467,12 +1483,14 @@ function visible() {
   const match = (p) => { const px = proxyInfo(p); return !q || [p.name, p.id, p.group, (p.tags || []).join(" "), px.url, px.ip, px.country, p.note || ""].join(" ").toLowerCase().includes(q); };
   // A group chip whose last member was renamed/deleted must not keep hiding
   // every profile behind an invisible filter.
-  if (!["all", "live", "ready", "notes"].includes(S.filter) && !S.profiles.some(p => p.group === S.filter)) S.filter = "all";
+  if (!["all", "live", "ready", "notes", "grouped", "proxied"].includes(S.filter) && !S.profiles.some(p => p.group === S.filter)) S.filter = "all";
   if (S.filter === "notes") return sortProfiles(S.profiles.filter(p => (p.note || "").trim() && match(p)));
   return sortProfiles(S.profiles.filter(p => {
     if (S.filter === "live" && !isLive(p.id)) return false;
     if (S.filter === "ready" && (isLive(p.id) || isLaunching(p.id))) return false;
-    if (S.filter !== "all" && S.filter !== "live" && S.filter !== "ready" && p.group !== S.filter) return false;
+    if (S.filter === "grouped" && !p.group) return false;
+    if (S.filter === "proxied" && !(p.proxy_id || (p.proxy && p.proxy.url))) return false;
+    if (!["all", "live", "ready", "grouped", "proxied"].includes(S.filter) && p.group !== S.filter) return false;
     return match(p);
   }));
 }
@@ -1491,12 +1509,12 @@ function rowHtml(p) {
   const exit = px.country || px.ip ? `<span class="pexit">${flag(px.country)}<span>${esc(px.ip || "—")}</span></span>` : "";
   return `<div class="tr row${p.id === S.selected ? " on" : ""}" data-id="${esc(p.id)}">
     <span><input type="checkbox" data-sel="${esc(p.id)}" aria-label="Select ${esc(p.name || p.id)}" ${S.sel.has(p.id) ? "checked" : ""}></span>
-    <div class="pname"><i class="ic ic-browser"></i><i class="ic ic-globe"></i><button class="icon quiet pdots" data-act="menu" title="More actions" aria-label="More actions"><i class="ic ic-dots"></i></button><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span></div>
+    <div class="pname"><i class="ic ic-browser" aria-hidden="true"></i><i class="ic ic-globe" aria-hidden="true"></i><button class="icon quiet pdots" data-act="menu" title="More actions" aria-label="More actions"><i class="ic ic-dots" aria-hidden="true"></i></button><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span></div>
     <div class="pstatus">${startBtn}<span class="pill ${pillCls}"${tip}><span class="dot"></span>${status}</span></div>
     <div class="pnotes">${note ? `<span class="note-box" title="${esc(note)}">${esc(note)}</span>` : `<span class="p-empty">—</span>`}</div>
     <span class="tags">${tags}</span>
-    <div class="pproxy"><span class="pico"><i class="ic ic-refresh"></i></span><span class="purl" title="${esc(px.user ? px.host + " · " + px.user : px.url)}">${esc(px.url)}</span>${exit}</div>
-    <span class="access-t" title="Profile details">access</span>
+    <div class="pproxy"><span class="pico"><i class="ic ic-globe" aria-hidden="true"></i></span><span class="purl" title="${esc(px.user ? px.host + " · " + px.user : px.url)}">${esc(px.url)}</span>${exit}</div>
+    <button type="button" class="access-t" data-act="details" aria-label="Open details for ${esc(p.name || p.id)}">Details</button>
     <span></span></div>`;
 }
 
@@ -1520,6 +1538,7 @@ function wireRows(rows) {
     el.querySelectorAll("[data-act]").forEach(b => b.onclick = (e) => {
       e.stopPropagation();
       if (b.dataset.act === "menu") { const r = b.getBoundingClientRect(); openMenu(r.left, r.bottom + 4, id); return; }
+      if (b.dataset.act === "details") { openDrawer(id); return; }
       if (b.dataset.act === "launch") doLaunch(id);
       if (b.dataset.act === "stop") doStop(id);
       if (b.dataset.act === "fp") { openDrawer(id); setTab("fingerprint"); doFingerprint(); }
@@ -1557,7 +1576,10 @@ function renderProfiles() {
       renderProfiles();
     };
     const on = S.sort.key === h.dataset.sort;
-    h.title = "Click to sort";
+    const label = h.textContent.replace(/[ ▲▼]+$/, "");
+    h.title = `Sort by ${label}${on ? (S.sort.dir === 1 ? " (ascending)" : " (descending)") : ""}`;
+    h.setAttribute("aria-label", h.title);
+    h.setAttribute("aria-pressed", String(on));
     h.innerHTML = h.textContent.replace(/[ ▲▼]+$/, "") + (on ? (S.sort.dir === 1 ? " ▲" : " ▼") : "");
   });
   const rows = $("rows");
@@ -1652,31 +1674,31 @@ function renderTab() {
         <div class="metric"><div class="k">CPU / RAM</div><div class="v">${p.hardware_concurrency} threads · ${p.device_memory} GB</div></div>
       </div>
       <details class="sec" open><summary>Launch</summary><div class="body">
-        <div class="field"><label>Proxy</label>
+        <div class="field"><label for="o-proxy">Proxy</label>
           <div class="inline"><select id="o-proxy" class="inp" style="flex:1">${proxyOpts}</select>
             <button class="btn sm" id="o-proxy-open">Manage</button></div>
           <button class="btn sm" id="o-sync-geo" style="justify-content:center" ${(p.proxy_id || inline) ? "" : `disabled title="assign a proxy first"`}>Sync timezone to proxy</button></div>
-        <div class="field"><label>Start URL</label><input id="o-url" class="inp" value="${esc(p.start_url === "about:blank" ? "" : p.start_url)}" placeholder="https://example.com"></div>
-        <div class="field"><label>Extra tabs (one per line)</label><textarea id="o-extra" class="inp" rows="2" placeholder="https://site-a.com&#10;https://site-b.com">${esc((p.extra_urls || []).join("\n"))}</textarea></div>
+        <div class="field"><label for="o-url">Start URL</label><input id="o-url" class="inp" value="${esc(p.start_url === "about:blank" ? "" : p.start_url)}" placeholder="https://example.com"></div>
+        <div class="field"><label for="o-extra">Extra tabs (one per line)</label><textarea id="o-extra" class="inp" rows="2" placeholder="https://site-a.com&#10;https://site-b.com">${esc((p.extra_urls || []).join("\n"))}</textarea></div>
       </div></details>
       <details class="sec"><summary>Identity <span class="badge tag">name · group · tags · note</span></summary><div class="body">
-        <div class="field"><label>Name</label><input id="o-name" class="inp" value="${esc(p.name)}" placeholder="Profile name"></div>
-        <div class="field"><label>Group</label><input id="o-group" class="inp" value="${esc(p.group)}" placeholder="Group"></div>
-        <div class="field"><label>Tags (comma separated)</label><input id="o-tags" class="inp" value="${esc((p.tags || []).join(", "))}" placeholder="facebook, cold"></div>
-        <div class="field"><label>Note</label><textarea id="o-note" class="inp" rows="3" placeholder="Account notes">${esc(p.note)}</textarea></div>
+        <div class="field"><label for="o-name">Name</label><input id="o-name" class="inp" value="${esc(p.name)}" placeholder="Profile name"></div>
+        <div class="field"><label for="o-group">Group</label><input id="o-group" class="inp" value="${esc(p.group)}" placeholder="Group"></div>
+        <div class="field"><label for="o-tags">Tags (comma separated)</label><input id="o-tags" class="inp" value="${esc((p.tags || []).join(", "))}" placeholder="facebook, cold"></div>
+        <div class="field"><label for="o-note">Note</label><textarea id="o-note" class="inp" rows="3" placeholder="Account notes">${esc(p.note)}</textarea></div>
       </div></details>
       <details class="sec"><summary>Fingerprint noise <span class="badge tag">${Object.entries(noise).filter(([, v]) => v).length}/5 on</span></summary><div class="body">
         <div class="sec-head" style="margin-bottom:0">
           <button type="button" class="btn sm" id="o-noise-random" title="Pick a random noise combination"><i class="ic ic-refresh"></i>Random noise</button>
         </div>
         ${[["canvas", "Canvas"], ["audio", "Audio"], ["webgl", "WebGL"], ["fonts", "Font metrics"]].map(([k, label]) =>
-          `<div class="rowline"><span>${label}</span><label class="sw"><input type="checkbox" data-noise="${k}" ${noise[k] ? "checked" : ""}><i></i></label></div>`).join("")}
+          `<div class="rowline"><span>${label}</span><label class="sw"><input type="checkbox" aria-label="${label} fingerprint noise" data-noise="${k}" ${noise[k] ? "checked" : ""}><i></i></label></div>`).join("")}
       </div></details>
       <details class="sec"><summary>2FA authenticator (TOTP) <span class="badge tag">${p.totp ? "set" : "none"}</span></summary><div class="body">
         <small style="color:var(--muted)">${p.totp ? "Secret is set and encrypted on disk." : "No secret set. Paste a base32 secret or an otpauth:// URI."}</small>
         ${p.totp ? `<div class="inline"><code id="o-totp-code" class="mono" style="font-size:22px;letter-spacing:2px;flex:1">••••••</code>
           <button class="btn sm" id="o-totp-refresh">Show code</button></div>` : ""}
-        <div class="inline"><input id="o-totp" class="inp" placeholder="leave empty to keep · 'none' to clear" style="flex:1">
+        <div class="inline"><label for="o-totp">New TOTP</label><input id="o-totp" class="inp" placeholder="leave empty to keep · 'none' to clear" style="flex:1">
           <button class="btn sm" id="o-totp-save">Set TOTP</button></div>
       </div></details>
       <details class="sec"><summary>Advanced <span class="badge tag">tools</span></summary><div class="body">
@@ -2013,13 +2035,23 @@ function syncProxySel() {
 }
 function renderProxies() {
   const rows = $("prows");
+  const filter = S.proxyFilter || "all";
+  const shown = S.proxies.filter(x => {
+    const status = (x.check || {}).status || "unknown";
+    return filter === "all" || (filter === "ok" && status === "ok") || (filter === "fail" && status !== "ok" && status !== "unknown") || (filter === "unchecked" && (status === "unknown" || !status));
+  });
   if (!S.proxies.length) {
     rows.innerHTML = `<div class="empty"><div class="big"><i class="ic ic-globe"></i></div>
       <div><b>No proxies yet</b><div style="font-size:12.5px;margin-top:2px">Add one and it is checked against its real exit IP.</div></div></div>`;
     syncProxySel();
     return;
   }
-  rows.innerHTML = S.proxies.map(x => {
+  if (!shown.length) {
+    rows.innerHTML = `<div class="empty"><div><b>No proxies match this status</b><div style="font-size:12.5px;margin-top:2px">Click Total proxies above to clear the filter.</div></div></div>`;
+    syncProxySel();
+    return;
+  }
+  rows.innerHTML = shown.map(x => {
     const c = x.check || {};
     const ok = c.status === "ok";
     const [label, cls] = proxyBadge(c);
@@ -2046,6 +2078,7 @@ function renderProxies() {
   }).join("");
   rows.querySelectorAll("[data-pid]").forEach(el => {
     const id = el.dataset.pid;
+    el.onclick = (e) => { if (e.target.closest("[data-pact],[data-psel]")) return; el.querySelector('[data-pact="edit"]').click(); };
     const box = el.querySelector("[data-psel]");
     if (box) box.onclick = (e) => {
       e.stopPropagation();
@@ -2105,10 +2138,17 @@ function renderActivity() {
   S.auditFilter.kind = ksel.value;
   $("acount").textContent = String(evs.length);
   $("feed").innerHTML = evs.length ? evs.map(e => `
-    <div class="ev"><span class="t">${esc(when(e.at))}</span><span class="k">${esc(e.kind)}</span>
+    <button type="button" class="ev" data-a-profile="${esc(e.profile || "")}" data-a-kind="${esc(e.kind)}" aria-label="${e.profile ? `Open profile ${esc(e.profile)}` : `Filter activity by ${esc(e.kind)}`} · ${esc(e.detail || "")}"><span class="t">${esc(when(e.at))}</span><span class="k">${esc(e.kind)}</span>
       <span class="d">${esc(e.detail || "")}${e.profile ? ` <span class="tag">${esc(e.profile)}</span>` : ""}</span>
-      <span><span class="tag ${e.status === "ok" ? "g" : "r"}">${esc(e.status || "ok")}</span></span></div>`).join("")
+      <span><span class="tag ${e.status === "ok" ? "g" : "r"}">${esc(e.status || "ok")}</span></span></button>`).join("")
     : `<div class="empty"><b>${(S.audit || []).length ? "No events match the filter" : "Nothing logged yet"}</b></div>`;
+  $("feed").onclick = (e) => {
+    const row = e.target.closest("[data-a-kind]"); if (!row) return;
+    const id = row.dataset.aProfile;
+    if (id && byId(id)) openDrawer(id);
+    else if (id) { S.filter = "all"; S.q = id; $("q").value = id; go("profiles"); renderProfiles(); }
+    else { S.auditFilter.kind = row.dataset.aKind; ksel.value = row.dataset.aKind; renderActivity(); }
+  };
 }
 $("a-q").addEventListener("input", () => { S.auditFilter.q = $("a-q").value; renderActivity(); });
 $("a-kind").addEventListener("change", () => { S.auditFilter.kind = $("a-kind").value; renderActivity(); });
@@ -2127,11 +2167,16 @@ function renderSchedule() {
   $("sch-list").innerHTML = list.length ? list.map(t => `
     <div class="ev"><span class="t">${esc(fmtAt(t.at))}${t.due ? " · DUE" : ""}</span>
       <span class="k">${esc(t.action)}</span>
-      <span class="d">${esc((t.profiles || []).join(", "))}${t.repeat_secs ? ` · every ${t.repeat_secs}s` : ""}</span>
+      <span class="d">${(t.profiles || []).map(id => `<button type="button" class="linkbtn" data-sch-profile="${esc(id)}">${esc(byId(id)?.name || id)}</button>`).join(", ")}${t.repeat_secs ? ` · every ${t.repeat_secs}s` : ""}</span>
       <span><button class="btn sm" data-sch-del="${esc(t.id)}">Remove</button></span></div>`).join("")
     : `<div class="empty" style="padding:10px 0"><small>No scheduled tasks.</small></div>`;
   $("sch-list").querySelectorAll("[data-sch-del]").forEach(b => b.onclick = async () => {
     try { await invoke("schedule_remove", { id: b.dataset.schDel }); await loadSchedule(); } catch (e) { toast(String(e), true); }
+  });
+  $("sch-list").querySelectorAll("[data-sch-profile]").forEach(b => b.onclick = () => {
+    const id = b.dataset.schProfile;
+    if (byId(id)) openDrawer(id);
+    else { S.filter = "all"; S.q = id; $("q").value = id; go("profiles"); renderProfiles(); }
   });
 }
 async function loadSchedule() {
@@ -2732,7 +2777,10 @@ function box(kind, html) {
 function go(page) { S.page = page; renderSidebar(); if (page === "activity") renderActivity(); if (page === "settings") loadSchedule(); }
 document.querySelectorAll(".nav[data-page]").forEach(n => n.onclick = () => go(n.dataset.page));
 $("new").onclick = () => deOpen();
-$("more").onclick = () => $("more-bar").toggleAttribute("hidden");
+$("more").onclick = () => {
+  const open = $("more-bar").toggleAttribute("hidden") === false;
+  $("more").setAttribute("aria-expanded", String(open));
+};
 $("m-close").onclick = closeModal; $("m-cancel").onclick = closeModal; $("m-create").onclick = createProfile;
 // The classic quick-create modal remains reachable from the editor and via openModal().
 $("f-name").onkeydown = (e) => { if (e.key === "Enter") createProfile(); };
@@ -2917,6 +2965,15 @@ $("ctx").onclick = async (e) => {
   else if (act === "dup") { try { await invoke("duplicate_profile", { id, name: (byId(id)?.name || id) + " copy" }); toast("Duplicated"); await load(); } catch (err) { toast(String(err), true); } }
   else if (act === "del") askDelete([id]);
 };
+document.addEventListener("click", (e) => {
+  const row = e.target.closest(".rowline");
+  if (!row || e.target.closest("button,input,select,textarea,label,a")) return;
+  const controls = [...row.querySelectorAll('input:not([type="hidden"]),select,button')].filter(el => !el.disabled && !el.hidden && !el.closest("[hidden]"));
+  if (controls.length !== 1) return;
+  const control = controls[0];
+  if (control.matches('input[type="checkbox"]') || control.matches("button")) control.click();
+  else control.focus();
+});
 
 // Live/Starting must track reality without a manual refresh. Never re-render a tab
 // body here: that would drop fingerprint/privacy results on every tick.
