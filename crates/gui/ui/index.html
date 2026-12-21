@@ -292,7 +292,6 @@
   .tbody{overflow:auto;flex:1}
   .row{height:68px;border-bottom:1px solid var(--line);transition:background .12s;box-sizing:border-box;position:relative}
   #rows,#prows{position:relative}
-  #vspace>.row{position:absolute;left:0;right:0}
   .row:last-child{border-bottom:0}
   .row:hover{background:var(--glass-strong)}
   .row.on{background:var(--accent-soft);box-shadow:inset 3px 0 var(--accent)}
@@ -1095,10 +1094,6 @@ function focusModal(id, sel) {
     if (t) try { t.focus({ preventScroll: false }); } catch { t.focus(); }
   }, 80);
 }
-// Virtual list window: only rows near the viewport are in the DOM, so a
-// 500+ profile library renders in constant time. 68px is .row height.
-const ROW_H = 68, OVERSCAN = 6;
-S.virtualFrom = 0;
 S.sort = { key: "name", dir: 1 };
 const liveOf = (id) => S.live.find(l => l.id === id);
 const isLive = (id) => !!liveOf(id);
@@ -1533,27 +1528,6 @@ function wireRows(rows) {
   });
 }
 
-// Pure slice math, kept outside the DOM so it can be tested (and reasoned
-// about) on its own: which row indices need to exist for this scroll position.
-function windowRange(total, scrollTop, viewH) {
-  const span = Math.ceil(viewH / ROW_H) + OVERSCAN * 2 + 1;
-  const first = Math.max(0, Math.min(Math.floor(scrollTop / ROW_H) - OVERSCAN, Math.max(0, total - span)));
-  return [first, Math.min(total, first + span)];
-}
-
-function paintWindow(force) {
-  const shown = visible();
-  const rows = $("rows");
-  const view = rows.clientHeight || 620;
-  const [first, last] = windowRange(shown.length, rows.scrollTop, view);
-  if (!force && first === S.virtualFrom && rows.querySelector(".row")) return;
-  S.virtualFrom = first;
-  const slice = shown.slice(first, last).map((p, i) =>
-    rowHtml(p).replace('class="tr row', `style="top:${(first + i) * ROW_H}px" class="tr row`)).join("");
-  rows.innerHTML = rows._brokenBar + `<div id="vspace" style="position:relative;height:${shown.length * ROW_H}px">${slice}</div>`;
-  wireRows(rows);
-}
-
 function renderProfiles() {
   const shown = visible();
   const broken = S.broken || [];
@@ -1587,8 +1561,6 @@ function renderProfiles() {
     h.innerHTML = h.textContent.replace(/[ ▲▼]+$/, "") + (on ? (S.sort.dir === 1 ? " ▲" : " ▼") : "");
   });
   const rows = $("rows");
-  rows._brokenBar = brokenBar;
-  rows.onscroll = () => paintWindow(false);
   if (!S.loaded) {
     rows.innerHTML = Array.from({ length: 8 }, () =>
       `<div class="skeleton"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>`).join("");
@@ -1602,9 +1574,10 @@ function renderProfiles() {
   }
   // Keep the operator's place: poll re-renders on every state change and used
   // to snap a long list back to row 1. Clamp only if the list shrank.
-  const top = Math.min(rows.scrollTop, Math.max(0, shown.length * ROW_H - rows.clientHeight));
-  rows.scrollTop = top;
-  paintWindow(true);
+  const top = rows.scrollTop;
+  rows.innerHTML = brokenBar + shown.map(rowHtml).join("");
+  rows.scrollTop = Math.min(top, rows.scrollHeight - rows.clientHeight);
+  wireRows(rows);
   syncBulk();
 }
 
